@@ -1,0 +1,31 @@
+# Cambios
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
+
+## Sin publicar
+
+- Licencia GPL-3.0-or-later (antes MIT).
+- Piezas Cburnett y sonidos SFX de Enigmahack, ambos libres, en lugar del material anterior, que no tenía licencia libre. Ver `CREDITOS.md`.
+- Piezas y sonidos propios desde una carpeta `personal/` en la carpeta de datos.
+
+## 0.2.0 - 2026-12-24
+
+- Piezas con animación.
+- Flecha de la última jugada.
+- Barra de evaluación, desde el punto de vista de las blancas.
+- Sonidos, con opción de apagarlos y de elegir qué tablero suena.
+- Nuevo juego de piezas.
+
+## 0.1.0 - 2026-12-24
+
+Primera versión.
+
+- Motores UCI con sus opciones, y duplicado de un motor con otra configuración.
+- Todos contra todos, y uno contra el resto.
+- Reloj, tiempo fijo, profundidad o nodos.
+- Partidas simultáneas.
+- 48 aperturas incluidas, y lectura de PGN y EPD.
+- Adjudicación.
+- Pausa y reanudación.
+- Base SQLite.
+- Visor, motor en vivo, análisis de partida completa y exportación a PGN.

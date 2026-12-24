@@ -1,0 +1,10 @@
+# Material de terceros sin licencia libre: nunca al repositorio (ver CLAUDE.md)
+personal/
+
+node_modules/
+dist/
+
+# Bases de datos de Liza
+*.db
+*.db*
+.DS_Store

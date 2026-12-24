@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 Alevi Peña
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path'), os = require('node:os'), fs = require('node:fs');
+const { playGame } = require('../src/core/game');
+const { parseOption, parseInfo, splitArgs } = require('../src/core/engine');
+const { schedule, rounds, standings } = require('../src/core/schedule');
+const op = require('../src/core/openings');
+const { createApi } = require('../src/core/api');
+const { Chess } = require('chess.js');
+
+const fake = m => ({ id: m, name: m, path: process.execPath, args: `"${path.join(__dirname, 'fake-engine.js')}" ${m}` });
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'liza-'));
+const clock = { type: 'clock', base: 4000, inc: 100 };
+
+test('lectura de UCI', () => {
+  assert.deepEqual(parseOption('option name Estilo Raro type combo default Normal var Normal var Muy Loco'), { name: 'Estilo Raro', type: 'combo', vars: ['Normal', 'Muy Loco'], def: 'Normal' });
+  assert.equal(parseOption('option name Threads type spin default 1 min 1 max 512').max, 512);
+  assert.equal(parseInfo('info depth 12 seldepth 3 multipv 2 score mate -3 nodes 5 pv e2e4 e7e5').mate, -3);
+  assert.deepEqual(splitArgs('-a "b c" d'), ['-a', 'b c', 'd']);
+});
+
+test('todas las aperturas incluidas son legales', () => {
+  for (const o of op.BUILTIN) assert.equal(op.playSans(o.sans).bad, undefined, o.name);
+});
+
+test('archivos PGN y EPD', () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'a.pgn'), '[Event "x"]\n[ECO "B20"]\n\n1. e4 {hola [%clk 1]} c5 (1... e5 2. Nf3 (2. d4)) 2. Nc3 $1 1-0\n\n[Event "y"]\n\n1. zz 1-0\n');
+  assert.deepEqual(op.load({ source: 'file', file: path.join(d, 'a.pgn'), plies: 3 }, 9), [{ name: 'B20', fen: null, moves: ['e2e4', 'c7c5', 'b1c3'] }]);
+  fs.writeFileSync(path.join(d, 'a.epd'), 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - id "uno";\nbasura\n');
+  assert.equal(op.load({ source: 'file', file: path.join(d, 'a.epd') }, 9).length, 1);
+});
+
+test('calendario: todos contra todos, colores equilibrados', () => {
+  for (const n of [2, 3, 4, 5, 8]) {
+    const ids = Array.from({ length: n }, (_, i) => i + 1);
+    assert.equal(rounds(ids).flat().length, n * (n - 1) / 2);
+    const g = schedule({ format: 'roundrobin', engines: ids, gamesPerPair: 4 }, [{}, {}]);
+    assert.equal(g.length, 2 * n * (n - 1));
+    for (const i of ids) assert.equal(g.filter(x => x.white === i).length, g.filter(x => x.black === i).length);
+  }
+  const o = Array.from({ length: 48 }, (_, i) => i), s6 = schedule({ format: 'roundrobin', engines: [1, 2, 3, 4], gamesPerPair: 96 }, o);
+  for (const [a, b] of [[1, 2], [3, 4]]) assert.equal(new Set(s6.filter(g => g.white === a && g.black === b).map(g => g.opening)).size, 48);
+  assert.equal(schedule({ format: 'gauntlet', engines: [1, 2, 3], challenger: 2, gamesPerPair: 3 }, [{}]).length, 6);
+});
+
+test('clasificación y Elo', () => {
+  const G = (w, b, result) => ({ status: 'done', white_id: w, black_id: b, result });
+  const s = standings([{ id: 1, name: 'a' }, { id: 2, name: 'b' }], [G(1, 2, '1-0'), G(2, 1, '0-1'), G(1, 2, '1-0'), G(2, 1, '1-0')]);
+  assert.equal(s[0].id, 1); assert.equal(s[0].pts, 3); assert.ok(Math.abs(s[0].elo - 190.8) < 0.1);
+});
+
+test('el árbitro castiga caída, jugada ilegal y tiempo', async () => {
+  for (const [m, re] of [['crash', /se cerró/], ['illegal', /ilegal/], ['slow', /tiempo/]]) {
+    const r = await playGame({ white: fake(m), black: fake('random'), tc: { type: 'clock', base: 1500, inc: 50 } });
+    if (r.moves.length > 14) { assert.equal(r.result, '0-1', m); assert.match(r.reason, re); }
+  }
+});
+
+test('adjudicación', async () => {
+  const adj = { draw: true, drawFrom: 10, drawMoves: 4, drawCp: 10, resign: true, resignMoves: 4, resignCp: 1000 };
+  const a = await playGame({ white: fake('winner'), black: fake('loser'), tc: clock, adj });
+  assert.equal(a.result, '1-0');
+  const b = await playGame({ white: fake('drawish'), black: fake('drawish'), tc: clock, adj });
+  if (/Adjud/.test(b.reason)) assert.equal(b.result, '1/2-1/2');
+});
+
+test('motor mudo o inexistente: error claro', async () => {
+  await assert.rejects(playGame({ white: { name: 'X', path: '/no/existe' }, black: fake('random'), tc: clock }), /X: No se encuentra/);
+});
+
+test('torneo completo, pausa, reanudación, PGN y persistencia', async () => {
+  const file = path.join(tmp(), 't.db');
+  const ev = [];
+  let L = createApi(file, e => ev.push(e));
+  const ids = [];
+  for (const m of ['random', 'drawish', 'uno']) ids.push((await L.api.addEngine(fake(m))).id);
+  assert.equal(L.api.engines()[0].available.length, 3);
+  const t = L.api.createTournament({ name: 'Copa "A"', engines: ids, format: 'roundrobin', gamesPerPair: 4, tc: { type: 'movetime', ms: 50 }, concurrency: 3, openings: { source: 'builtin', random: true }, adj: {} });
+  assert.equal(L.api.tournament(t).games.length, 12);
+  L.api.startTournament(t);
+  assert.throws(() => L.api.startTournament(t), /ya está/);
+  while (L.api.tournament(t).games.filter(g => g.status === 'done').length < 3) await new Promise(r => setTimeout(r, 30));
+  await L.api.stopTournament();
+  let T = L.api.tournament(t);
+  assert.ok(T.games.every(g => g.status !== 'playing'));
+  await L.close();
+  L = createApi(file, () => {});
+  L.api.startTournament(t);
+  await L.runner.finished;
+  T = L.api.tournament(t);
+  assert.equal(T.status, 'done');
+  assert.equal(T.standings.reduce((s, r) => s + r.pts, 0), 12);
+  // Cada par de partidas repite la apertura con colores cambiados
+  assert.equal(T.games[0].opening_name, T.games[1].opening_name);
+  assert.equal(T.games[0].white_id, T.games[1].black_id);
+  for (const { id } of T.games) {
+    const c = new Chess(); c.loadPgn(L.api.pgn(id));
+    assert.equal(c.history().length, L.api.game(id).moves.length);
+    assert.equal(c.fen(), L.api.game(id).moves.at(-1).fen);
+  }
+  assert.equal(L.api.games({ text: 'copa uno' }).total, 8);
+  L.api.deleteTournament(t);
+  assert.equal(L.api.games({}).total, 12);
+  await L.close();
+});

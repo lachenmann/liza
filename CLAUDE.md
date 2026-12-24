@@ -1,0 +1,32 @@
+# Liza: reglas permanentes
+
+App de escritorio para torneos de motores UCI (macOS, Windows, Linux). Dueño: Alevi Peña (`lachenmann`).
+
+## Minimalismo
+Solo torneos, base de partidas y análisis posterior. Ante una función nueva, la respuesta es no, salvo que Alevi la pida. Fuera de alcance sin pedido expreso: Chess960, suizo, tablas de finales, *pondering*, WinBoard/XBoard, cuentas, nube, telemetría, actualización automática, otros idiomas.
+
+## Idioma
+Interfaz, documentación, comentarios y mensajes de commit en español. Identificadores del código en inglés.
+
+## Material de terceros (crítico)
+El repositorio es público. **Nunca** debe entrar al historial de Git, ni en un commit que luego se borre, material sin licencia libre: en particular, las piezas Alpha (Eric Bentzen) ni los sonidos estándar de Lichess.
+- Ese material vive en `personal/`, que está en `.gitignore`. `git ls-files personal` debe salir vacío.
+- `src/ui/piezas` y `src/ui/sonidos` contienen solo material libre (Cburnett; SFX de Enigmahack). Todo material nuevo se registra con autor, fuente y licencia en `CREDITOS.md`, verificada en la fuente original.
+- La app sirve piezas y sonidos por el protocolo `liza://recursos/…` (`src/main.js`): primero `<userData>/personal/`, si no, lo incluido. Solo nombres de la lista. No relajar la CSP a `file:` ni desactivar `webSecurity`.
+- Los paquetes se construyen sin `personal/` (`build/empaquetar.js` lo excluye).
+
+## Arquitectura
+Electron, JavaScript sin framework ni compilación. Única dependencia de ejecución: `chess.js`. Base con `node:sqlite`.
+- `src/core` no depende de Electron; se prueba con `node --test` (`npm test`).
+- Cada partida arranca procesos nuevos de ambos motores.
+- El torneo guarda una copia de la configuración de los motores al crearse.
+- Si un motor no arranca, el torneo se pausa; si se cae a mitad de partida, pierde.
+- Las partidas interrumpidas vuelven a `pending`. Borrar un torneo no borra sus partidas.
+- Evaluaciones siempre desde el punto de vista de las blancas.
+- `appBundleId` `cl.liza.app` y nombre `Liza`: no cambiarlos (de ahí sale la carpeta de datos).
+
+## Pruebas
+`LIZA_DATA=/ruta` cambia la carpeta de datos. **Usarla en toda prueba** para no tocar la base real de Alevi.
+
+## Licencia
+GPL-3.0-or-later. Cada archivo fuente empieza con `SPDX-License-Identifier: GPL-3.0-or-later` y `Copyright 2026 Alevi Peña`.

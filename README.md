@@ -1,0 +1,70 @@
+# Liza
+
+Torneos de motores de ajedrez para macOS, Windows y Linux. Nada más.
+
+La *liza*, con z, era el campo donde se celebraban las justas medievales: de ahí «entrar en liza».
+
+## Ejecutar desde el código
+
+Requiere Node 22.13 o posterior.
+
+    npm install
+    npm start        # abre la app
+    npm test         # pruebas del núcleo
+    npm run dist     # empaqueta para este sistema en dist/
+
+`.github/workflows/construir.yml` genera los tres paquetes en GitHub (pestaña Actions → Construir → Run workflow).
+
+## Qué hace
+
+- Motores UCI, con todas sus opciones. «Duplicar» permite enfrentar un motor consigo mismo con otra configuración.
+- Todos contra todos, o uno contra el resto. Cada apertura se juega con ambos colores.
+- Reloj con incremento, tiempo fijo, profundidad o nodos; varias partidas a la vez.
+- 48 aperturas incluidas, o las tuyas en PGN o EPD.
+- Pierde quien agota el tiempo, juega algo ilegal o se cae. Tablas y victorias claras se adjudican (se puede apagar).
+- Pausa y reanudación. Si la app se cierra, las partidas a medias se juegan de nuevo.
+- Todas las partidas quedan en la base, con evaluación, profundidad y tiempo por jugada. Visor, motor en vivo, análisis de la partida completa y exportación a PGN.
+
+No incluye: Chess960, tablas de finales, formato suizo, *pondering* ni motores WinBoard/XBoard.
+
+## Licencia y créditos
+
+Liza es software libre, bajo la GNU GPL, versión 3 o posterior ([`LICENSE`](LICENSE)). Piezas, sonidos y dependencias: [`CREDITOS.md`](CREDITOS.md).
+
+Para usar tus propias piezas o sonidos, ponlos en una carpeta `personal/` junto a `liza.db` (detalles en `CREDITOS.md`).
+
+## Dónde están los datos
+
+Un solo archivo SQLite, `liza.db`. El botón «Base de datos» abre su carpeta. Para respaldarlo, cierra la app y cópialo.
+No lo sincronices entre dos equipos con la app abierta.
+
+## Estructura
+
+| Archivo | Función |
+|---|---|
+| `src/core/engine.js` | Protocolo UCI y procesos |
+| `src/core/game.js` | Árbitro: reloj, reglas, adjudicación |
+| `src/core/schedule.js` | Emparejamientos, clasificación, Elo |
+| `src/core/runner.js` | Marcha del torneo, partidas simultáneas |
+| `src/core/openings.js` | Aperturas incluidas y archivos PGN/EPD |
+| `src/core/analysis.js` | Análisis posterior |
+| `src/core/db.js` | SQLite |
+| `src/core/api.js` | Lo que la interfaz puede pedir |
+| `src/ui/` | Interfaz, sin frameworks |
+
+`src/core` no depende de Electron, y por eso se prueba con `node --test`.
+
+## Si algo no abre
+
+- **macOS**: si la descargaste o la empaquetaste desde otro sistema, fírmala en tu Mac antes de moverla a Aplicaciones:
+
+      mkdir -p /tmp/liza && cd /tmp/liza
+      tar -xzf ~/Downloads/Liza-darwin-arm64.tar.gz   # o descomprime el .zip aquí
+      cd Liza-darwin-arm64
+      xattr -cr Liza.app
+      codesign --force --deep --sign - Liza.app
+      mv Liza.app /Applications/
+
+  Descomprímela primero en una carpeta temporal: descomprimirla directamente en `/Applications` con `ditto` falla. Los motores descargados pueden necesitar `xattr -c archivo`.
+- **Windows** SmartScreen: «Más información» → «Ejecutar de todas formas».
+- **Linux** se queja del *sandbox*: `./liza --no-sandbox`.
