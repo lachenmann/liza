@@ -55,8 +55,11 @@ function createApi(file, emit) {
 
     themes: () => themes.themes(),
     ownTheme: text => themes.own(text),
-    // Cuántas aperturas distintas dan los temas elegidos, y cuáles no tienen variantes conocidas.
-    themeCount: op => ({ n: themes.openingsFor(op).length, none: op.themes.filter(t => !themes.linesOf(themes.parse(t.moves).key).length).map(t => t.name) }),
+    // Variantes conocidas de los temas elegidos, aperturas distintas que dan y temas que no tienen ninguna.
+    themeCount: chosen => {
+      const some = chosen.filter(t => themes.linesOf(themes.parse(t.moves).key).length);
+      return { known: some.length ? themes.openingsFor({ themes: some }).length : 0, n: themes.openingsFor({ themes: chosen }).length, none: chosen.filter(t => !some.includes(t)).map(t => t.name) };
+    },
 
     engines: () => db.engines(),
     addEngine: async ({ path, args = '' }) => {

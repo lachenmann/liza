@@ -9,7 +9,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Mini tablero: ventana pequeña, siempre visible, que sigue el tablero que suena.
 - Al terminar una partida, la posición final y el resultado se ven dos segundos antes de pasar a la siguiente.
 - El tablero cambia de tamaño con un tirador en su esquina, en vivo y en el visor.
-- Torneos temáticos: 81 temas con buscador, o uno propio escribiendo sus jugadas; desde la posición del tema o repartiendo sus variantes conocidas.
+- Torneos temáticos: 81 temas con buscador, o uno propio escribiendo sus jugadas; desde la posición del tema o repartiendo sus variantes conocidas. Con menos de seis variantes, parte por defecto de la posición.
 
 ## 0.3.0 - 2026-12-25
 

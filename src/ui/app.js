@@ -61,6 +61,7 @@ function seg(options, value, onchange) {
   return box;
 }
 const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-,]/g, ' ');
+const FEW_LINES = 6; // con menos variantes que estas, conviene partir de la posición base
 // Temas de apertura: buscador, tema propio y modo. `need` dice cuántas parejas hay y cuántas variantes juega cada una.
 function themePicker(op, need, ready) {
   let all = [], turn = 0;
@@ -85,18 +86,25 @@ function themePicker(op, need, ready) {
     const mine = ++turn;
     chosen.replaceChildren(...op.themes.map(t => btn(`${t.name} ×`, () => toggle(t), 'small', { 'aria-label': `Quitar ${t.name}` })));
     if (!op.themes.length) { info.textContent = 'Elige uno o varios temas.'; return; }
-    const { n, none } = await call('themeCount', { themes: op.themes, mode: op.mode });
+    const { known, n, none } = await call('themeCount', op.themes);
     if (mine !== turn) return;
-    if (op.mode === 'base') { info.textContent = 'Los motores piensan desde la posición del tema. Ojo: las partidas pueden repetirse.'; return; }
+    if (!op.picked) { op.mode = known < FEW_LINES ? 'base' : 'lines'; drawMode(); }
+    if (op.mode === 'base') {
+      info.replaceChildren(known >= FEW_LINES ? '' : known ? `Solo hay ${known} ${known === 1 ? 'variante conocida' : 'variantes conocidas'}. ` : 'No hay variantes conocidas. ',
+        'Los motores piensan desde la posición del tema. Ojo: las partidas pueden repetirse.');
+      return;
+    }
     const { pairs, per } = need(), total = pairs * per;
     info.replaceChildren(`${nf(n)} ${n === 1 ? 'variante distinta' : 'variantes distintas'}. Cada una se juega con ambos colores.`,
       ...(total > n ? [h('br'), `Ojo: estas partidas necesitan ${nf(total)}, así que se repetirán${pairs > 1 && per <= n ? ', aunque ninguna pareja jugará dos veces la misma' : ''}.`] : []),
       ...(none.length ? [h('br'), `Sin variantes conocidas, se ${none.length > 1 ? 'juegan' : 'juega'} desde su posición: ${none.join('; ')}.`] : []));
   };
+  const modeBox = h('div');
+  const drawMode = () => modeBox.replaceChildren(seg([['base', 'Desde la posición base'], ['lines', 'Con variantes']], op.mode, v => { op.mode = v; op.picked = true; draw(); }));
+  drawMode();
   call('themes').then(t => { all = t; drawList(); });
   drawList(); draw(); ready(draw);
-  return h('div.tema', {}, h('div.row', {}, find, own, btn('Agregar', add)), list, chosen,
-    seg([['base', 'Desde la posición base'], ['lines', 'Con variantes']], op.mode, v => { op.mode = v; draw(); }), info);
+  return h('div.tema', {}, h('div.row', {}, find, own, btn('Agregar', add)), list, chosen, modeBox, info);
 }
 const num = (v, set, p = {}) => h('input', { type: 'number', value: String(v), min: '0', step: 'any', ...p, oninput: e => set(e.target.value === '' ? NaN : +e.target.value) });
 VIEWS.create = async (el, from) => {
@@ -114,6 +122,7 @@ VIEWS.create = async (el, from) => {
     if (has.has(c.challenger)) s.challenger = c.challenger;
     if (t.type === 'clock') Object.assign(s, { base: t.base / 1000, inc: t.inc / 1000 }); else if (t.type === 'movetime') s.ms = t.ms / 1000; else s[t.type] = t.n;
     s.op.plies ??= 16;
+    s.op.picked = !!c.openings.mode; // al repetir, manda el modo del torneo original
   }
   const sum = h('span.soft.grow'), chall = h('div.row'), tcBox = h('div.row'), opBox = h('div.row'), warn = h('div.small.soft');
   let drawThemes = null; // solo con «Tema» a la vista
