@@ -5,24 +5,66 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
+permissions:
+  contents: read
 jobs:
   app:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: macos-latest, target: darwin-arm64 }
           - { os: windows-latest, target: win32-x64 }
           - { os: ubuntu-latest, target: linux-x64 }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run: { shell: bash }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm ci
       - run: npm test
+      # Señuelo: comprueba que empaquetar.js deje fuera personal/ aunque exista.
+      - run: mkdir -p personal/piezas && echo señuelo > personal/piezas/wK.svg
       - run: npm run dist -- ${{ matrix.target }}
       # Se comprime antes de subir para conservar permisos y enlaces simbólicos.
       - run: tar -czf Liza-${{ matrix.target }}.tar.gz -C dist Liza-${{ matrix.target }}
-        shell: bash
+      - name: Verificar el contenido del paquete comprimido
+        run: mkdir revisar && tar -xzf Liza-${{ matrix.target }}.tar.gz -C revisar && node build/verificar.js revisar/Liza-${{ matrix.target }}
+
+      - name: Abrir la app (macOS)
+        if: runner.os == 'macOS'
+        run: node build/probar-arranque.js revisar/Liza-darwin-arm64/Liza.app/Contents/MacOS/Liza
+      - name: Probar cuarentena y xattr (macOS)
+        if: runner.os == 'macOS'
+        run: bash build/probar-cuarentena.sh Liza-darwin-arm64.tar.gz
+      - name: Abrir la app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node build/probar-arranque.js revisar/Liza-linux-x64/liza --no-sandbox
+
+      - name: Compilar el instalador (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
+          $version = node -p "require('./package.json').version"
+          $origen = "$PWD\dist\Liza-win32-x64"
+          & $nsis /V2 /WX "-DVERSION=$version" "-DORIGEN=$origen" "-DSALIDA=$PWD\Liza-Instalador.exe" build\instalador.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          # Solo para probar la actualización: misma app, con otra versión y compresión rápida.
+          & $nsis /V2 /WX "/XSetCompressor /FINAL zlib" "-DVERSION=0.0.1" "-DORIGEN=$origen" "-DSALIDA=$PWD\anterior.exe" build\instalador.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Instalar, actualizar y desinstalar en silencio (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./build/probar-instalador.ps1 -Anterior "$PWD\anterior.exe" -Nuevo "$PWD\Liza-Instalador.exe" -Version $env:VERSION
+
       - uses: actions/upload-artifact@v4
-        with: { name: "Liza-${{ matrix.target }}", path: "Liza-${{ matrix.target }}.tar.gz" }
+        with: { name: "Liza-${{ matrix.target }}", path: "Liza-${{ matrix.target }}.tar.gz", if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with: { name: Liza-Instalador, path: Liza-Instalador.exe, if-no-files-found: error }
