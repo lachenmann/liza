@@ -7,7 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Paleta «Madera», en claro y oscuro, e ícono a juego.
 - Señal de jaque: halo rojo bajo el rey atacado y sonido propio, en vivo y en el visor.
 
-## 0.3.0 - sin publicar
+## 0.3.0 - 2026-12-25
 
 - Licencia GPL-3.0-or-later (antes MIT).
 - Piezas Cburnett y sonidos SFX de Enigmahack, ambos libres, en lugar del material anterior, que no tenía licencia libre. Ver `CREDITOS.md`.
