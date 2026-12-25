@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 ## 0.4.0 - sin publicar
 
 - Paleta «Madera», en claro y oscuro, e ícono a juego.
+- Señal de jaque: halo rojo bajo el rey atacado y sonido propio, en vivo y en el visor.
 
 ## 0.3.0 - sin publicar
 

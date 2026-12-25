@@ -59,6 +59,24 @@ test('el árbitro castiga caída, jugada ilegal y tiempo', async () => {
   }
 });
 
+test('jaque: se avisa en vivo y en el visor', async () => {
+  // Con captura, a la descubierta, enroque, coronación, mate, y una jugada sin jaque.
+  const cases = [[undefined, 'e2e4 e7e5 f1c4 b8c6 c4f7', true], [undefined, 'e2e4 e7e5 g1f3 g8f6 f3e5 f6e4 d1e2 e4f6 e5c6', true],
+    ['5k2/8/8/8/8/8/8/4K2R w K - 0 1', 'e1g1', true], ['7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a7a8q', true], [undefined, 'f2f3 e7e5 g2g4 d8h4', true], [undefined, 'e2e4', false]];
+  const L = createApi(path.join(tmp(), 'j.db'), () => {});
+  for (const [fen, line, check] of cases) {
+    const opening = line.split(' '), seen = [];
+    const r = await playGame({ white: fake('random'), black: fake('random'), fen, opening, tc: clock, adj: {}, signal: AbortSignal.timeout(400), onUpdate: s => seen.push({ ...s }) });
+    assert.equal(seen[0].check, check, line);
+    for (const s of seen) assert.equal(s.check, new Chess(s.fen).inCheck());
+    const id = Number(L.db.run("INSERT INTO games(fen,status,moves) VALUES(?,'done',?)", fen ?? null, JSON.stringify(r?.moves ?? opening.map(u => ({ u })))).lastInsertRowid);
+    const g = L.api.game(id);
+    assert.equal(g.moves[opening.length - 1].check, check);
+    assert.equal(g.start.check, false);
+  }
+  await L.close();
+});
+
 test('adjudicación', async () => {
   const adj = { draw: true, drawFrom: 10, drawMoves: 4, drawCp: 10, resign: true, resignMoves: 4, resignCp: 1000 };
   const a = await playGame({ white: fake('winner'), black: fake('loser'), tc: clock, adj });

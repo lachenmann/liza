@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Alevi Peña
 'use strict';
-// Tablero: casillas fijas, piezas que se deslizan, flecha de la última jugada y barra de evaluación.
+// Tablero: casillas fijas, piezas que se deslizan, flecha de la última jugada, halo de jaque y barra de evaluación.
 const SVG = 'http://www.w3.org/2000/svg';
 const ANIM = 190; // ms
+const PULSE = 520;
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 
 function parsePlacement(fen) {
@@ -29,10 +30,11 @@ class Board {
     this.bar = this.el.firstChild;
     this.svg = document.createElementNS(SVG, 'svg');
     for (const [k, v] of Object.entries({ class: 'board', viewBox: '0 0 360 360', role: 'img', 'aria-label': 'Tablero' })) this.svg.setAttribute(k, v);
-    [this.gSq, this.gHl, this.gPc, this.gAr] = Array.from({ length: 4 }, () => this.svg.appendChild(document.createElementNS(SVG, 'g')));
+    [this.gSq, this.gHl, this.gCk, this.gPc, this.gAr] = Array.from({ length: 5 }, () => this.svg.appendChild(document.createElementNS(SVG, 'g')));
     this.el.append(this.svg);
     this.pieces = new Map(); // casilla → { code, el }
     this.flip = null;
+    this.halo = null; // { fen, el }
   }
   xy(s) { const f = s.charCodeAt(0) - 97, r = +s[1] - 1; return this.flip ? [(7 - f) * 45, r * 45] : [f * 45, (7 - r) * 45]; }
 
@@ -47,7 +49,8 @@ class Board {
     this.gSq.innerHTML = s;
   }
 
-  set(fen, last, flip = false) {
+  // check: quien juega está en jaque (o mate).
+  set(fen, last, flip = false, check = false) {
     const turned = flip !== this.flip;
     if (turned) {
       this.flip = flip; this._squares();
@@ -88,7 +91,24 @@ class Board {
     for (const [, p] of free) p.el.remove();
     this.pieces = now;
     this.gHl.innerHTML = last ? [from, to].map(s => { const [x, y] = this.xy(s); return `<rect x="${x}" y="${y}" width="45" height="45" class="hl"/>`; }).join('') : '';
+    this._check(fen, check, animate);
     this.gAr.innerHTML = last ? this._arrow(from, to) : '';
+  }
+
+  // Halo bajo el rey atacado: círculos concéntricos, para no confundirlo con las casillas resaltadas.
+  _check(fen, check, animate) {
+    const king = check && (fen.split(' ')[1] === 'w' ? 'wK' : 'bK');
+    const square = king && [...this.pieces].find(([, p]) => p.code === king)?.[0];
+    if (!square) { this.gCk.replaceChildren(); this.halo = null; return; }
+    const [x, y] = this.xy(square), fresh = this.halo?.fen !== fen; // redibujar la misma posición no repite el pulso
+    if (fresh) {
+      const el = document.createElementNS(SVG, 'g');
+      el.innerHTML = [[22.5, .3], [20, .35], [17, .5], [14, .6]].map(([r, o]) => `<circle class="halo" r="${r}" fill-opacity="${o}"/>`).join('');
+      this.halo = { fen, el };
+      this.gCk.replaceChildren(el);
+    }
+    this.halo.el.setAttribute('transform', `translate(${x + 22.5} ${y + 22.5})`);
+    if (fresh && animate) for (const c of this.halo.el.children) c.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1.35)', opacity: 1, offset: .45 }, { transform: 'none', opacity: 1 }], { duration: PULSE, easing: 'ease-out' });
   }
 
   _arrow(from, to) {
@@ -113,7 +133,7 @@ class Board {
 // ---------- sonido
 const Sound = {
   on: true, last: 0, cache: {},
-  init() { try { this.on = localStorage.getItem('sonido') !== 'no'; } catch {} for (const n of ['Move', 'Capture', 'GenericNotify']) { this.cache[n] = new Audio(`liza://recursos/sonidos/${n}.mp3`); this.cache[n].preload = 'auto'; } },
+  init() { try { this.on = localStorage.getItem('sonido') !== 'no'; } catch {} for (const n of ['Move', 'Capture', 'Check', 'GenericNotify']) { this.cache[n] = new Audio(`liza://recursos/sonidos/${n}.mp3`); this.cache[n].preload = 'auto'; } },
   toggle() { this.on = !this.on; try { localStorage.setItem('sonido', this.on ? 'si' : 'no'); } catch {} if (this.on) this.play('Move'); },
   play(n) {
     const t = performance.now();
@@ -121,6 +141,6 @@ const Sound = {
     this.last = t;
     this.cache[n].cloneNode().play().catch(e => console.warn('sonido', e.message));
   },
-  move(san) { this.play(san.includes('x') ? 'Capture' : 'Move'); },
+  move(san, check) { this.play(check ? 'Check' : san.includes('x') ? 'Capture' : 'Move'); },
 };
 Sound.init();

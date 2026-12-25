@@ -13,7 +13,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // Si existe el archivo en <userData>/personal/ se usa ese; si no, el libre incluido.
 // Solo se sirven los nombres esperados: nada más de userData queda a la vista.
 protocol.registerSchemesAsPrivileged([{ scheme: 'liza', privileges: { standard: true, secure: true, stream: true } }]);
-const RESOURCE = /^\/(piezas\/[wb][KQRBNP]\.svg|sonidos\/(?:Move|Capture|GenericNotify)\.mp3)$/;
+const RESOURCE = /^\/(piezas\/[wb][KQRBNP]\.svg|sonidos\/(?:Move|Capture|Check|GenericNotify)\.mp3)$/;
 const MIME = { '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 async function serveResource(req) {
   const url = new URL(req.url);

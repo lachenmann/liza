@@ -184,8 +184,8 @@ function liveCard() {
       st = s;
       if (shown !== s.fen) {
         
-        if (shown && o.audible && s.san.length > count) Sound.move(s.san.at(-1));
-        shown = s.fen; count = s.san.length; board.set(s.fen, s.last);
+        if (shown && o.audible && s.san.length > count) Sound.move(s.san.at(-1), s.check);
+        shown = s.fen; count = s.san.length; board.set(s.fen, s.last, false, s.check);
         mv.textContent = moveText(s.san, s.start); mv.scrollTop = 1e9;
       }
       title.textContent = [`Ronda ${s.round}`, s.opening].filter(Boolean).join(' · ');
@@ -351,8 +351,8 @@ VIEWS.game = async (el, { id, back }, alive) => {
     const before = ply;
     ply = Math.max(0, Math.min(g.moves.length, p));
     const m = g.moves[ply - 1];
-    board.set(fenAt(ply), m?.u, flip);
-    if (ply === before + 1) Sound.move(m.san);
+    board.set(fenAt(ply), m?.u, flip, (m || g.start).check);
+    if (ply === before + 1) Sound.move(m.san, m.check);
     const [e, who] = evalAt(ply);
     board.eval(e, e ? `${ev(e)}, según ${who}` : '');
     moveBtns.forEach((b, i) => b.classList.toggle('on', i === ply - 1));

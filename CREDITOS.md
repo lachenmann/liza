@@ -17,8 +17,8 @@ Material de terceros incluido:
 | | |
 |---|---|
 | Autor | [Enigmahack](https://github.com/Enigmahack), conjunto «SFX» de Lichess |
-| Fuente | [`lichess-org/lila`](https://github.com/lichess-org/lila), `public/sound/sfx/{Move,Capture,GenericNotify}.mp3`, commit `f3f61203e7843c2c7ede71f48a130f0caa808b3c`. Sin modificar. |
-| Licencia | GNU AGPL, versión 3 o posterior, según `COPYING.md` de lila. La sección 13 de la GPL-3.0 permite combinarlos con Liza; estos tres archivos siguen bajo la AGPL. Texto íntegro en [`LICENSE.AGPL-3.0.txt`](LICENSE.AGPL-3.0.txt), copiado sin cambios de [gnu.org](https://www.gnu.org/licenses/agpl-3.0.txt). |
+| Fuente | [`lichess-org/lila`](https://github.com/lichess-org/lila), `public/sound/sfx/{Move,Capture,Check,GenericNotify}.mp3`, commit `f3f61203e7843c2c7ede71f48a130f0caa808b3c`. Sin modificar. |
+| Licencia | GNU AGPL, versión 3 o posterior, según `COPYING.md` de lila. La sección 13 de la GPL-3.0 permite combinarlos con Liza; estos cuatro archivos siguen bajo la AGPL. Texto íntegro en [`LICENSE.AGPL-3.0.txt`](LICENSE.AGPL-3.0.txt), copiado sin cambios de [gnu.org](https://www.gnu.org/licenses/agpl-3.0.txt). |
 
 ## Dependencias
 
@@ -30,6 +30,6 @@ Material de terceros incluido:
 Liza busca primero una carpeta `personal/` dentro de su carpeta de datos (junto a `liza.db`), con los mismos nombres de archivo:
 
     personal/piezas/wK.svg … bP.svg
-    personal/sonidos/Move.mp3, Capture.mp3, GenericNotify.mp3
+    personal/sonidos/Move.mp3, Capture.mp3, Check.mp3, GenericNotify.mp3
 
 Cada archivo que encuentre ahí reemplaza al incluido. Ese material es de quien lo pone ahí: no forma parte de Liza ni se distribuye con ella.

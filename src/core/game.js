@@ -67,7 +67,7 @@ async function playGame({ white, black, fen, opening = [], tc, adj, margin = 100
   const clock = { w: tc.base || 0, b: tc.base || 0 };
   const abort = () => { eng.w.quit(); eng.b.quit(); };
   signal?.addEventListener('abort', abort, { once: true });
-  const live = { fen: c.fen(), last: moves.at(-1)?.u, turn: c.turn(), clock, info: { w: null, b: null }, san: moves.map(m => m.san), start };
+  const live = { fen: c.fen(), last: moves.at(-1)?.u, turn: c.turn(), clock, info: { w: null, b: null }, san: moves.map(m => m.san), check: c.inCheck(), start };
   let end = null;
   try {
     // Se espera a los dos para no dejar un proceso huérfano si uno falla.
@@ -132,7 +132,7 @@ async function playGame({ white, black, fen, opening = [], tc, adj, margin = 100
       moves.push(rec);
       live.info[side] = r.info ? { ...whitePov(r.info, side), nps: r.info.nps, pv: pvToSan(now, r.info.pv) } : null;
       if (r.info) live.by = side;
-      Object.assign(live, { fen: c.fen(), last: m.lan, turn: c.turn(), turnAt: Date.now(), san: moves.map(x => x.san) });
+      Object.assign(live, { fen: c.fen(), last: m.lan, turn: c.turn(), turnAt: Date.now(), san: moves.map(x => x.san), check: c.inCheck() });
       onUpdate(live, true);
       end = boardEnd(c) || adjudicate(moves, c.moveNumber(), adj);
     }

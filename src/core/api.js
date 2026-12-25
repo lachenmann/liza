@@ -104,8 +104,8 @@ function createApi(file, emit) {
       const g = db.game(id);
       if (!g) return null;
       const c = new Chess(g.fen || DEFAULT_POSITION);
-      const start = { fen: c.fen(), n: c.moveNumber(), turn: c.turn() };
-      const moves = (g.moves || []).map(m => { c.move(uciToMove(m.u)); return { ...m, fen: c.fen() }; });
+      const start = { fen: c.fen(), n: c.moveNumber(), turn: c.turn(), check: c.inCheck() };
+      const moves = (g.moves || []).map(m => { c.move(uciToMove(m.u)); return { ...m, fen: c.fen(), check: c.inCheck() }; });
       return { ...g, start, moves };
     },
     deleteGame: id => db.deleteGame(id),
