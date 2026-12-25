@@ -55,7 +55,7 @@ jobs:
           & $nsis /V2 /WX "-DVERSION=$version" "-DORIGEN=$origen" "-DSALIDA=$PWD\Liza-Instalador.exe" build\instalador.nsi
           if ($LASTEXITCODE) { exit 1 }
           # Solo para probar la actualización: misma app, con otra versión y compresión rápida.
-          & $nsis /V2 /WX "/XSetCompressor /FINAL zlib" "-DVERSION=0.0.1" "-DORIGEN=$origen" "-DSALIDA=$PWD\anterior.exe" build\instalador.nsi
+          & $nsis /V2 "/XSetCompressor /FINAL zlib" "-DVERSION=0.0.1" "-DORIGEN=$origen" "-DSALIDA=$PWD\anterior.exe" build\instalador.nsi
           if ($LASTEXITCODE) { exit 1 }
           "VERSION=$version" >> $env:GITHUB_ENV
       - name: Instalar, actualizar y desinstalar en silencio (Windows)
