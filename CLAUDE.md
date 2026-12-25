@@ -28,7 +28,7 @@ Electron, JavaScript sin framework ni compilación. Única dependencia de ejecuc
 ## Pruebas
 `LIZA_DATA=/ruta` cambia la carpeta de datos. **Usarla en toda prueba** para no tocar la base real de Alevi.
 
-La 0.2.0 funciona en el MacBook M1 de Alevi y en su PC con Windows 11, incluido el instalador. Falta probar en Linux Mint.
+La 0.2.0 funciona en el MacBook M1 de Alevi y en su PC con Windows 11, incluido el instalador. La 0.4.0 funciona en ese PC, actualizando con sus datos; en Mac y Linux solo se probó en GitHub. Falta probar en Linux Mint.
 
 ## Licencia
 GPL-3.0-or-later. Cada archivo fuente empieza con `SPDX-License-Identifier: GPL-3.0-or-later` y `Copyright 2026 Alevi Peña`.
