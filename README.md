@@ -23,6 +23,7 @@ Requiere Node 22.13 o posterior.
 - 48 aperturas incluidas, o las tuyas en PGN o EPD.
 - Pierde quien agota el tiempo, juega algo ilegal o se cae. Tablas y victorias claras se adjudican (se puede apagar).
 - Pausa y reanudación. Si la app se cierra, las partidas a medias se juegan de nuevo.
+- Mini tablero siempre visible, para seguir el torneo mientras usas otros programas.
 - Todas las partidas quedan en la base, con evaluación, profundidad y tiempo por jugada. Visor, motor en vivo, análisis de la partida completa y exportación a PGN.
 
 No incluye: Chess960, tablas de finales, formato suizo, *pondering* ni motores WinBoard/XBoard.

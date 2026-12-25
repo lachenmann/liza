@@ -18,11 +18,12 @@ class Runner extends EventEmitter {
     this.db.setStatus(tid, 'running');
     this.emit('changed', tid);
     const n = Math.max(1, t.config.concurrency || 1);
-    this.finished = Promise.all(Array.from({ length: n }, () => this._slot(t))).then(() => this._end(tid));
+    this.finished = Promise.all(Array.from({ length: n }, (_, i) => this._slot(t, i).finally(() => this.emit('idle', tid, i)))).then(() => this._end(tid));
     return this.finished;
   }
 
-  async _slot(t) {
+  // Cada puesto juega una partida tras otra; su número permite seguirlo en pantalla.
+  async _slot(t, slot) {
     const byId = Object.fromEntries(t.config.engines.map(e => [e.id, e]));
     while (!this.pausing && !this.ctl.signal.aborted) {
       const g = this.db.nextGame(t.id);
@@ -35,7 +36,7 @@ class Runner extends EventEmitter {
           white: byId[g.white_id], black: byId[g.black_id], fen: g.fen, opening: g.opening,
           tc: t.config.tc, adj: t.config.adj, margin: t.config.margin, signal: this.ctl.signal,
           onUpdate: s => {
-            const state = { id: g.id, tid: t.id, white: g.white_name, black: g.black_name, opening: g.opening_name, round: g.round, tcType: t.config.tc.type, ...s };
+            const state = { id: g.id, tid: t.id, slot, white: g.white_name, black: g.black_name, opening: g.opening_name, round: g.round, tcType: t.config.tc.type, ...s };
             this.live.set(g.id, state);
             this.emit('live', state);
           },
@@ -45,8 +46,10 @@ class Runner extends EventEmitter {
         this.pausing = true;
         this.emit('problem', `Torneo en pausa. ${e.message}`);
       }
+      const last = this.live.get(g.id);
       this.live.delete(g.id);
       if (r) this.db.finishGame(g.id, r); else this.db.resetGame(g.id);
+      if (r && last) this.emit('live', { ...last, result: r.result, reason: r.reason });
       this.emit('changed', t.id);
     }
   }

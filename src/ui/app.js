@@ -1,52 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Alevi Peña
 'use strict';
-const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
 
-function h(tag, props = {}, ...kids) {
-  const [t, ...cls] = tag.split('.');
-  const el = document.createElement(t || 'div');
-  if (cls.length) el.className = cls.join(' ');
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'html') el.innerHTML = v;
-    else if (k === 'class') el.className += ' ' + v;
-    else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
-    else if (k === 'value') el.value = v;
-    else el.setAttribute(k, v);
-  }
-  el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
-  return el;
-}
-async function call(m, ...a) {
-  const r = await window.liza.call(m, ...a);
-  if (r.error) { toast(r.error); throw new Error(r.error); }
-  return r.ok;
-}
-let toastT;
-function toast(s, ms = 5000) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
-const btn = (label, onclick, cls = '', props = {}) => h('button.b', { type: 'button', class: cls, onclick, ...props }, label);
-
-// ---------- formato
-const nf = (n, d = 0) => n.toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d });
-const pts = n => Number.isInteger(n) ? String(n) : (Math.floor(n) || '') + '½';
-const ES = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' };
-const san = s => s.replace(/[KQRBN]/g, c => ES[c]);
-const res = r => r === '1/2-1/2' ? '½–½' : r === '1-0' ? '1–0' : r === '0-1' ? '0–1' : '–';
-const ev = e => !e ? '' : e.won ? (e.won > 0 ? '1–0' : '0–1') : e.mate != null ? `${e.mate < 0 ? '−' : '+'}M${Math.abs(e.mate)}` : e.cp != null ? `${e.cp < 0 ? '−' : '+'}${nf(Math.abs(e.cp) / 100, 2)}` : '';
-const clockText = ms => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000); return ms < 20000 ? nf(Math.floor(ms / 100) / 10, 1) : s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const dateText = t => t ? new Date(t).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
-const secs = ms => nf(ms / 1000, ms % 1000 ? (ms % 100 ? 2 : 1) : 0);
-const tcText = tc => tc.type === 'clock' ? (tc.base % 60000 ? `${secs(tc.base)} s` : `${tc.base / 60000} min`) + ` + ${secs(tc.inc)} s` : tc.type === 'movetime' ? `${secs(tc.ms)} s por jugada` : tc.type === 'depth' ? `profundidad ${tc.n}` : `${nf(tc.n)} nodos`;
-const STATUS = { running: 'En marcha', paused: 'En pausa', done: 'Terminado' };
-
 // ---------- navegación
-let route = null, cleanup = null;
+let route = null, cleanup = null, miniOpen = false;
 const listeners = {};
 window.liza.on(e => {
   if (e.type === 'problem') toast(e.message, 12000);
+  if (e.type === 'mini') miniOpen = e.open;
   listeners[e.type]?.(e);
 });
 const TABS = [['tournaments', 'Torneos'], ['games', 'Partidas'], ['engines', 'Motores']];
@@ -167,60 +129,24 @@ VIEWS.create = async (el, from) => {
 };
 
 // ---------- torneo
-function moveText(sans, startFen) {
-  const [, turn, , , , n0] = startFen.split(' ');
-  let n = +n0 || 1, w = turn !== 'b';
-  return sans.map((m, i) => { const t = w ? `${n}. ${san(m)}` : i ? san(m) : `${n}… ${san(m)}`; if (!w) n++; w = !w; return t; }).join(' ');
-}
-function liveCard() {
-  const P = side => { const o = { name: h('b'), info: h('span.small.soft'), ck: h('span.ck') }; o.el = h(`div.pl.${side}`, {}, h('i.sq'), o.name, o.info, o.ck); return o; };
-  const w = P('w'), b = P('b'), board = new Board(), bd = h('div.bd', {}, board.el), pvb = h('div.pv'), pvw = h('div.pv'), mv = h('div.lm.small'), title = h('div.small.soft', { style: 'margin-bottom:12px' });
-  b.ck.before(h('span.snd', { title: 'Suena este tablero' }, '♪'));
-  let st = null, shown = '', count = 0;
-  const o = {
-    audible: false,
-    el: h('div.live', {}, b.el, bd, w.el, h('div.ex', {}, title, pvb, pvw, mv)),
-    set(s) {
-      st = s;
-      if (shown !== s.fen) {
-        
-        if (shown && o.audible && s.san.length > count) Sound.move(s.san.at(-1), s.check);
-        shown = s.fen; count = s.san.length; board.set(s.fen, s.last, false, s.check);
-        mv.textContent = moveText(s.san, s.start); mv.scrollTop = 1e9;
-      }
-      title.textContent = [`Ronda ${s.round}`, s.opening].filter(Boolean).join(' · ');
-      for (const [side, p, nm, pv] of [['w', w, s.white, pvw], ['b', b, s.black, pvb]]) {
-        const i = s.info[side];
-        p.name.textContent = nm; p.name.title = nm;
-        p.info.textContent = i ? `${ev(i)}${i.d ? ' / ' + i.d : ''}` : '';
-        pv.replaceChildren(h('b', {}, nm), ' ', h('span.soft', {}, i ? `${ev(i)} · prof. ${i.d ?? '–'}${i.nps ? ` · ${nf(i.nps / 1000)} kn/s` : ''}` : ''), h('br'), i?.pv ? i.pv.map(san).join(' ') : '');
-      }
-      const e = s.by && s.info[s.by];
-      board.eval(e, e ? `${ev(e)}, según ${s.by === 'w' ? s.white : s.black}` : '');
-      o.tick();
-    },
-    tick() {
-      if (!st) return;
-      for (const [side, p] of [['w', w], ['b', b]]) {
-        const on = st.turn === side, used = on ? Date.now() - st.turnAt : 0;
-        p.ck.classList.toggle('t', on);
-        p.ck.textContent = st.tcType === 'clock' ? clockText(st.clock[side] - used) : on ? clockText(used) : '–';
-      }
-    },
-  };
-  return o;
-}
-
 VIEWS.tournament = async (el, id, alive) => {
-  const head = h('div'), lives = h('div.lives'), table = h('div'), list = h('div'), cards = new Map();
+  const head = h('div'), lives = h('div.lives'), table = h('div'), list = h('div'), slots = new Map(); // puesto → LiveSlot
   el.append(head, lives, table, list);
-  let t, limit = 100, audible = null;
+  let t, limit = 100, follow = null;
   // Con varios tableros suena solo uno: el primero, o el que se elija con un clic.
-  const listen = k => { audible = k; for (const [i, c] of cards) { c.audible = i === k; c.el.classList.toggle('aud', i === k); } };
-  const addLive = s => {
-    let c = cards.get(s.id);
-    if (!c) { c = liveCard(); cards.set(s.id, c); lives.append(c.el); c.el.addEventListener('click', () => listen(s.id)); if (!cards.has(audible)) listen(s.id); lives.classList.toggle('one', cards.size === 1 && t.config.concurrency === 1); }
-    c.set(s);
+  // Si está abierto el mini tablero, el sonido sale de ahí.
+  const mark = () => { for (const [k, x] of slots) { x.card.audible = k === follow && !miniOpen; x.card.el.classList.toggle('aud', k === follow); } };
+  const push = s => {
+    let x = slots.get(s.slot);
+    if (!x) {
+      x = new LiveSlot(() => { x.card.el.remove(); slots.delete(s.slot); });
+      slots.set(s.slot, x);
+      const after = [...slots.keys()].filter(k => k > s.slot).sort((a, b) => a - b)[0];
+      lives.insertBefore(x.card.el, after === undefined ? null : slots.get(after).card.el);
+      x.card.el.addEventListener('click', () => call('follow', s.slot));
+      mark();
+    }
+    x.push(s);
   };
   const draw = async () => {
     t = await call('tournament', id);
@@ -228,14 +154,9 @@ VIEWS.tournament = async (el, id, alive) => {
     if (!t) return go('tournaments');
     const done = t.games.filter(g => g.status === 'done'), total = t.games.length;
     const running = t.status === 'running';
-    const ids = new Set(t.games.filter(g => g.status === 'playing').map(g => g.id));
-    for (const [k, c] of cards) if (!ids.has(k)) {
-      if (k === audible && done.some(g => g.id === k)) Sound.play('GenericNotify');
-      c.el.remove(); cards.delete(k);
-    }
-    if (!cards.has(audible) && cards.size) listen(cards.keys().next().value);
+    follow = t.follow; mark();
     lives.classList.toggle('one', t.config.concurrency === 1);
-    for (const s of t.live) if (!cards.has(s.id)) addLive(s);
+    for (const s of t.live) if (!slots.has(s.slot)) push(s);
     const remove = async () => {
       if (!confirm(`¿Eliminar «${t.name}»? Las ${done.length} partidas ya jugadas seguirán en la base de datos.`)) return;
       await call('deleteTournament', id); go('tournaments');
@@ -244,6 +165,7 @@ VIEWS.tournament = async (el, id, alive) => {
       h('div.grow', {}, h('h1', {}, t.name), h('div.soft.small', {}, `${t.config.format === 'gauntlet' ? 'Uno contra el resto' : 'Todos contra todos'} · ${tcText(t.config.tc)} · ${done.length} de ${total} partidas · ${t.pausing ? 'Pausando al terminar las partidas en curso' : STATUS[t.status]}`)),
       running && !t.pausing && btn('Pausar', () => call('pauseTournament'), '', { title: 'Termina las partidas en curso y se detiene' }),
       running && btn('Detener ya', () => call('stopTournament'), '', { title: 'Descarta las partidas en curso; se jugarán de nuevo al reanudar' }),
+      running && btn('Mini tablero', () => call('openMini'), '', { title: 'Ventana pequeña, siempre visible, para seguir el torneo' }),
       t.status === 'paused' && btn(done.length ? 'Reanudar' : 'Comenzar', () => call('startTournament', id), 'p', { disabled: t.busy, title: t.busy ? 'Hay otro torneo en marcha' : null }),
       done.length > 0 && btn('Exportar PGN', async () => { const n = await call('exportPgn', { tournament: id }, t.name); if (n) toast(`${n} partidas exportadas.`); }),
       btn('Repetir', () => go('create', t), '', { title: 'Nuevo torneo con esta misma configuración' }),
@@ -258,11 +180,15 @@ VIEWS.tournament = async (el, id, alive) => {
     const recent = done.sort((a, b) => b.finished - a.finished || b.id - a.id);
     list.replaceChildren(...(recent.length ? [h('h2', {}, 'Partidas'), gamesTable(recent.slice(0, limit), false), recent.length > limit && h('div', { style: 'padding:12px 0' }, btn('Mostrar más', () => { limit += 200; draw(); }))].filter(Boolean) : []));
   };
+  listeners.live = e => { if (e.game.tid === id) push(e.game); };
+  listeners.idle = e => { if (e.tid === id) slots.get(e.slot)?.end(); };
+  listeners.follow = e => { follow = e.slot; mark(); };
+  listeners.mini = mark;
   await draw();
+  if (!alive()) return;
   listeners.changed = debounce(draw, 150);
-  listeners.live = e => { if (e.game.tid === id && t.status === 'running') addLive(e.game); };
-  const timer = setInterval(() => cards.forEach(c => c.tick()), 100);
-  cleanup = () => clearInterval(timer);
+  const timer = setInterval(() => slots.forEach(x => x.card.tick()), 100);
+  cleanup = () => { clearInterval(timer); slots.forEach(x => x.reset()); };
 };
 
 function gamesTable(games, withTournament) {

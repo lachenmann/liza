@@ -133,7 +133,11 @@ class Board {
 // ---------- sonido
 const Sound = {
   on: true, last: 0, cache: {},
-  init() { try { this.on = localStorage.getItem('sonido') !== 'no'; } catch {} for (const n of ['Move', 'Capture', 'Check', 'GenericNotify']) { this.cache[n] = new Audio(`liza://recursos/sonidos/${n}.mp3`); this.cache[n].preload = 'auto'; } },
+  init() {
+    const read = () => { try { this.on = localStorage.getItem('sonido') !== 'no'; } catch {} };
+    read(); addEventListener('storage', read); // el botón está en la otra ventana
+    for (const n of ['Move', 'Capture', 'Check', 'GenericNotify']) { this.cache[n] = new Audio(`liza://recursos/sonidos/${n}.mp3`); this.cache[n].preload = 'auto'; }
+  },
   toggle() { this.on = !this.on; try { localStorage.setItem('sonido', this.on ? 'si' : 'no'); } catch {} if (this.on) this.play('Move'); },
   play(n) {
     const t = performance.now();

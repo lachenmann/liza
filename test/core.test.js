@@ -8,6 +8,7 @@ const { parseOption, parseInfo, splitArgs } = require('../src/core/engine');
 const { schedule, rounds, standings } = require('../src/core/schedule');
 const op = require('../src/core/openings');
 const { createApi } = require('../src/core/api');
+const { place, heightFor } = require('../src/core/placement');
 const { Chess } = require('chess.js');
 
 const fake = m => ({ id: m, name: m, path: process.execPath, args: `"${path.join(__dirname, 'fake-engine.js')}" ${m}` });
@@ -83,6 +84,39 @@ test('adjudicación', async () => {
   assert.equal(a.result, '1-0');
   const b = await playGame({ white: fake('drawish'), black: fake('drawish'), tc: clock, adj });
   if (/Adjud/.test(b.reason)) assert.equal(b.result, '1/2-1/2');
+});
+
+test('mini tablero: vuelve a una pantalla conectada', () => {
+  const main = { x: 0, y: 0, width: 1920, height: 1040 }, side = { x: 1920, y: 0, width: 1280, height: 1000 };
+  const saved = { x: 2200, y: 300, width: 500 }, inside = (b, a) => b.x >= a.x && b.y >= a.y && b.x + b.width <= a.x + a.width && b.y + b.height <= a.y + a.height;
+  assert.deepEqual(place(saved, [main, side]), { ...saved, height: heightFor(500) });
+  const moved = place(saved, [main]);
+  assert.ok(inside(moved, main)); assert.equal(moved.width, 500);
+  assert.ok(inside(place(null, [main]), main));
+  assert.ok(inside(place({ x: 'a' }, [main]), main));
+  assert.ok(inside(place({ x: 1800, y: 900, width: 400 }, [main]), main)); // casi fuera
+  assert.ok(inside(place({ x: 5000, y: 0, width: 3000 }, [main]), main)); // más grande que la pantalla
+  assert.deepEqual(place({ x: 1700, y: 100, width: 400 }, [main, side]), { x: 1700, y: 100, width: 400, height: heightFor(400) }); // entre dos
+});
+
+test('puestos: final con resultado, y se sigue uno con partidas', async () => {
+  const ev = [], L = createApi(path.join(tmp(), 'p.db'), e => ev.push(structuredClone(e)));
+  const ids = [];
+  for (const m of ['drawish', 'drawish']) ids.push((await L.api.addEngine(fake(m))).id);
+  const t = L.api.createTournament({ name: 'P', engines: ids, format: 'roundrobin', gamesPerPair: 3, tc: { type: 'depth', n: 1 }, concurrency: 2, openings: { source: 'builtin' }, adj: { draw: true, drawFrom: 12, drawMoves: 2 } });
+  L.api.startTournament(t);
+  await L.runner.finished;
+  const live = ev.filter(e => e.type === 'live').map(e => e.game), over = live.filter(g => g.result);
+  assert.equal(over.length, 3);
+  for (const g of over) {
+    const saved = L.api.game(g.id);
+    assert.deepEqual([g.result, g.reason, g.fen], [saved.result, saved.reason, saved.moves.at(-1).fen]);
+    assert.ok(!live.slice(live.indexOf(g) + 1).some(x => x.id === g.id));
+  }
+  assert.deepEqual([...new Set(live.map(g => g.slot))].sort(), [0, 1]);
+  assert.equal(ev.filter(e => e.type === 'idle').length, 2);
+  assert.equal(ev.filter(e => e.type === 'follow')[0].slot, live[0].slot);
+  await L.close();
 });
 
 test('motor mudo o inexistente: error claro', async () => {

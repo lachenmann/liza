@@ -30,7 +30,22 @@ function createApi(file, emit) {
   const db = new DB(file);
   const runner = new Runner(db);
   const analyzer = new Analyzer(emit);
-  runner.on('live', game => emit({ type: 'live', game }));
+  // Qué puesto se sigue: es el tablero que suena y el que muestra el mini tablero. Se decide aquí
+  // para que las dos ventanas coincidan. Si el puesto se queda sin partidas, pasa al primero que siga.
+  const active = new Set();
+  let follow = null, leaving = null;
+  const setFollow = slot => { clearTimeout(leaving); leaving = null; if (slot !== follow) { follow = slot; emit({ type: 'follow', slot }); } };
+  runner.on('live', game => {
+    active.add(game.slot);
+    if (!active.has(follow) && !leaving) setFollow(game.slot);
+    emit({ type: 'live', game });
+  });
+  runner.on('idle', (tid, slot) => {
+    active.delete(slot);
+    emit({ type: 'idle', tid, slot });
+    // La espera deja ver la posición final (ver HOLD en src/ui/live.js).
+    if (slot === follow && !leaving) leaving = setTimeout(() => { leaving = null; if (!active.has(follow) && active.size) setFollow(Math.min(...active)); }, 2000);
+  });
   runner.on('changed', tid => emit({ type: 'changed', tid }));
   runner.on('problem', message => emit({ type: 'problem', message }));
 
@@ -92,8 +107,10 @@ function createApi(file, emit) {
       const t = db.tournament(id);
       if (!t) return null;
       const games = db.tournamentGames(id);
-      return { ...t, games, standings: standings(t.config.engines, games), live: runner.tid === id ? [...runner.live.values()] : [], pausing: runner.tid === id && runner.pausing, busy: runner.running && runner.tid !== id };
+      return { ...t, games, standings: standings(t.config.engines, games), live: runner.tid === id ? [...runner.live.values()] : [], follow, pausing: runner.tid === id && runner.pausing, busy: runner.running && runner.tid !== id };
     },
+    live: () => ({ follow, games: [...runner.live.values()] }),
+    follow: slot => { if (active.has(slot)) setFollow(slot); },
     startTournament: id => { runner.start(id).catch(e => emit({ type: 'problem', message: e.message })); },
     pauseTournament: () => runner.pause(),
     stopTournament: () => runner.stop(),
@@ -120,6 +137,6 @@ function createApi(file, emit) {
     },
     analyzeGameStop: () => analyzer.cancelGame?.(),
   };
-  return { api, db, runner, async close() { analyzer.stop(); analyzer.cancelGame?.(); await runner.stop(); db.close(); } };
+  return { api, db, runner, async close() { clearTimeout(leaving); analyzer.stop(); analyzer.cancelGame?.(); await runner.stop(); db.close(); } };
 }
 module.exports = { createApi };

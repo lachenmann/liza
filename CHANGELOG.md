@@ -6,6 +6,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 - Paleta «Madera», en claro y oscuro, e ícono a juego.
 - Señal de jaque: halo rojo bajo el rey atacado y sonido propio, en vivo y en el visor.
+- Mini tablero: ventana pequeña, siempre visible, que sigue el tablero que suena.
+- Al terminar una partida, la posición final y el resultado se ven dos segundos antes de pasar a la siguiente.
 
 ## 0.3.0 - 2026-12-25
 

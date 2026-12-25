@@ -75,6 +75,8 @@ td:first-child,th:first-child{padding-left:4px}
 .ex{display:none}
 .pl{display:flex;align-items:center;gap:8px;padding:6px 0;min-width:0}
 .pl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.pl .inf{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .pt{font-size:15px;font-weight:650;color:var(--ink);margin-left:4px}
+.over .pl b{flex:1 0 auto;max-width:62%}.over .pl .inf{display:flex;align-items:baseline;justify-content:flex-end;min-width:0}.over .why{overflow:hidden;text-overflow:ellipsis}
 .pl .ck{padding:2px 8px;border-radius:5px;background:var(--hover);min-width:62px;text-align:right;font-size:15px}
 .pl .ck.t{background:var(--ink);color:var(--bg)}
 .pl .sq{width:10px;height:10px;border-radius:2px;border:1px solid var(--ink);flex:none}.pl.b .sq{background:var(--ev-b)}.pl.w .sq{background:var(--ev-w)}
@@ -108,5 +110,21 @@ details summary{cursor:pointer;color:var(--soft);padding:14px 0}
 .key{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;max-width:600px}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+/* Mini tablero: todo se mide en --u, la centésima parte del ancho, y crece con la ventana.
+   Filas de 8 + tablero de 93 + filas de 8 = 109 de alto (ver src/core/placement.js). */
+.mini{display:block;--u:min(1vw,calc(100vh / 109))}
+.mini main{height:100vh;padding:0;overflow:hidden;display:grid;place-content:center;position:relative}
+.mini .live{width:calc(100 * var(--u))}
+.mini .pl{height:calc(8 * var(--u));padding:0 calc(1.5 * var(--u)) 0 calc(7 * var(--u));gap:calc(2 * var(--u));font-size:calc(4.2 * var(--u));-webkit-app-region:drag}
+.mini .pl .inf{font-size:calc(3.5 * var(--u))}.mini .pl .pt{font-size:calc(4.6 * var(--u))}
+.mini .pl .sq{width:calc(3 * var(--u));height:calc(3 * var(--u))}
+.mini .pl .ck{font-size:calc(4.4 * var(--u));min-width:calc(17 * var(--u));padding:0 calc(2 * var(--u))}
+.mini .bwrap{gap:calc(1 * var(--u))}.mini .ebar{width:calc(6 * var(--u));border-radius:0}.mini .ebar span{font-size:calc(2.8 * var(--u))}
+.mini .board{border-radius:0}.mini .snd{display:none}
+.mini .wait{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);font-size:calc(4.2 * var(--u));-webkit-app-region:drag}
+.mini .ctl{position:absolute;top:calc(9.5 * var(--u));right:calc(1.5 * var(--u));display:flex;gap:6px;opacity:0;transition:opacity .12s;-webkit-app-region:no-drag}
+.mini:hover .ctl,.mini .ctl:focus-within{opacity:1}
+.mini .ctl button{all:unset;box-sizing:border-box;width:28px;height:28px;border-radius:6px;text-align:center;line-height:26px;cursor:pointer;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.mini .ctl button:hover{background:var(--hover)}.mini .ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media (max-width:1050px){.lives.one .live{grid-template-columns:minmax(240px,340px) minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
