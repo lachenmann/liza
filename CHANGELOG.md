@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
 
-## 0.4.0 - sin publicar
+## 0.4.0 - 2026-12-25
 
 - Paleta «Madera», en claro y oscuro, e ícono a juego.
 - Señal de jaque: halo rojo bajo el rey atacado y sonido propio, en vivo y en el visor.
