@@ -139,7 +139,8 @@ function createWindow() {
       if (r === 0) return;
     }
     closing = true;
-    core.close().finally(() => app.quit());
+    // En otra vuelta: si se pidió salir (Cmd+Q) y no hay nada que esperar, Electron todavía está cancelando ese cierre.
+    core.close().finally(() => setTimeout(() => app.quit()));
   });
 }
 
