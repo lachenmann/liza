@@ -2,13 +2,16 @@
    Copyright 2026 Alevi Peña */
 :root{
   color-scheme:light dark;
-  --bg:#f5f6f5;--panel:#fff;--ink:#17201d;--soft:#5d6964;--line:#dfe3e0;--hover:#eceeec;
-  --accent:#20695a;--on:#fff;--bad:#a93a2c;--good:#20695a;
-  --lt:#e4e9e3;--dk:#7d9b91;--hl:#e2c04b;
+  /* Paleta «Madera» */
+  --bg:#f8f5f1;--panel:#ffffff;--ink:#241c16;--soft:#6e6057;--line:#e6ddd3;--hover:#f0eae3;
+  --accent:#94501f;--on:#ffffff;--good:#94501f;--bad:#a93a2c;
+  /* Tablero, barra de evaluación y gráfico: iguales en ambos modos */
+  --lt:#ecd9b9;--dk:#b0805a;--hl:#e8c547;--on-lt:#7a5237;--on-dk:#ffffff;--arrow:#c9561a;
+  --ev-w:#f7f3ec;--ev-b:#2e2723;--ev-line:#94877b;--gr-b:#5b8fb3;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#141917;--panel:#1b2220;--ink:#e6ebe8;--soft:#94a19b;--line:#2c3532;--hover:#232c29;
-  --accent:#6fbfa9;--on:#0e1513;--bad:#e78a7b;--good:#6fbfa9;--lt:#c9d2cb;--dk:#5f7f75;
+  --bg:#1a1613;--panel:#231d19;--ink:#efe7df;--soft:#a89a8d;--line:#372e28;--hover:#2b2420;
+  --accent:#dfa06a;--on:#1a120b;--good:#dfa06a;--bad:#e78a7b;
 }}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -52,15 +55,15 @@ td:first-child,th:first-child{padding-left:4px}
 .bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
 .board{display:block;width:100%;height:auto;border-radius:4px;user-select:none}
 .board .lt{fill:var(--lt)}.board .dk{fill:var(--dk)}.board .hl{fill:var(--hl);opacity:.5}
-.board text{font-size:9px;font-weight:600;opacity:.75}.board .cl{fill:#fff}.board .cd{fill:#4d6a61}
-.board .arrow{fill:#15781b;opacity:.62;pointer-events:none}
+.board text{font-size:9px;font-weight:600}.board .cl{fill:var(--on-dk)}.board .cd{fill:var(--on-lt)}
+.board .arrow{fill:var(--arrow);opacity:.7;pointer-events:none}
 .bwrap{display:flex;gap:7px;align-items:stretch}.bwrap .board{flex:1;min-width:0}
-.ebar{width:24px;flex:none;position:relative;background:#2b2f2d;border-radius:4px;overflow:hidden;border:1px solid #87928c}
-.ebar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f5f3;transition:height .35s ease-out}
+.ebar{width:24px;flex:none;position:relative;background:var(--ev-b);border-radius:4px;overflow:hidden;border:1px solid var(--ev-line)}
+.ebar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:var(--ev-w);transition:height .35s ease-out}
 .ebar.flip i{bottom:auto;top:0}
 .ebar::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--accent);opacity:.8}
 .ebar span{position:absolute;left:0;right:0;text-align:center;font-size:10.5px;font-weight:650;letter-spacing:-.03em}
-.ebar span.w{bottom:4px;color:#17201d}.ebar span.b{top:4px;color:#f4f5f3}
+.ebar span.w{bottom:4px;color:var(--ev-b)}.ebar span.b{top:4px;color:var(--ev-w)}
 .ebar.flip span.w{bottom:auto;top:4px}.ebar.flip span.b{top:auto;bottom:4px}
 .live .pl,.viewer .pl{padding-left:31px}
 .snd{visibility:hidden;color:var(--soft);font-size:12px}.lives:not(.one) .live{cursor:pointer}.lives:not(.one) .live.aud .snd{visibility:visible}
@@ -73,7 +76,7 @@ td:first-child,th:first-child{padding-left:4px}
 .pl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .pl .ck{padding:2px 8px;border-radius:5px;background:var(--hover);min-width:62px;text-align:right;font-size:15px}
 .pl .ck.t{background:var(--ink);color:var(--bg)}
-.pl .sq{width:10px;height:10px;border-radius:2px;border:1px solid var(--ink);flex:none}.pl.b .sq{background:#22302c}.pl.w .sq{background:#fff}
+.pl .sq{width:10px;height:10px;border-radius:2px;border:1px solid var(--ink);flex:none}.pl.b .sq{background:var(--ev-b)}.pl.w .sq{background:var(--ev-w)}
 .pv{min-height:63px;margin-bottom:14px;font-size:13px}
 .lm{max-height:230px;overflow:auto;border-top:1px solid var(--line);padding-top:10px}
 form .f{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 20px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}

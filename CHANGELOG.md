@@ -2,6 +2,10 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
 
+## 0.4.0 - sin publicar
+
+- Paleta «Madera», en claro y oscuro, e ícono a juego.
+
 ## 0.3.0 - sin publicar
 
 - Licencia GPL-3.0-or-later (antes MIT).

@@ -334,9 +334,9 @@ VIEWS.game = async (el, { id, back }, alive) => {
     const an = g.analysis?.evals.map((e, i) => [e, i]).filter(([e]) => e.cp != null || e.mate != null).map(([e, i]) => [X(i), Y(e)]);
     gr.innerHTML = `<svg class="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Evaluación a lo largo de la partida"><g fill="none" vector-effect="non-scaling-stroke">
       <path d="M0 ${H / 2}H${W}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
-      <path d="${path(side('w'))}" stroke="var(--accent)" stroke-width="1.6" opacity="${an ? .4 : 1}" vector-effect="non-scaling-stroke"/><path d="${path(side('b'))}" stroke="#c98a2b" stroke-width="1.6" opacity="${an ? .4 : 1}" vector-effect="non-scaling-stroke"/>
+      <path d="${path(side('w'))}" stroke="var(--accent)" stroke-width="1.6" opacity="${an ? .4 : 1}" vector-effect="non-scaling-stroke"/><path d="${path(side('b'))}" stroke="var(--gr-b)" stroke-width="1.6" opacity="${an ? .4 : 1}" vector-effect="non-scaling-stroke"/>
       ${an ? `<path d="${path(an)}" stroke="var(--ink)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>` : ''}<path id="cur" stroke="var(--soft)" vector-effect="non-scaling-stroke"/></g></svg>
-      <div class="small soft" style="margin-top:5px"><i class="key" style="background:var(--accent)"></i>según blancas &nbsp; <i class="key" style="background:#c98a2b"></i>según negras${an ? ' &nbsp; <i class="key" style="background:var(--ink)"></i><span id="who"></span>' : ''}</div>`;
+      <div class="small soft" style="margin-top:5px"><i class="key" style="background:var(--accent)"></i>según blancas &nbsp; <i class="key" style="background:var(--gr-b)"></i>según negras${an ? ' &nbsp; <i class="key" style="background:var(--ink)"></i><span id="who"></span>' : ''}</div>`;
     if (an) $('#who', gr).textContent = `${g.analysis.engine}, ${secs(g.analysis.ms)} s por posición`;
     $('.graph', gr).onclick = e => { const r = e.currentTarget.getBoundingClientRect(); show(Math.round((e.clientX - r.left) / r.width * N)); };
   };
