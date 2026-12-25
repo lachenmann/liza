@@ -4,6 +4,10 @@ Torneos de motores de ajedrez para macOS, Windows y Linux. Nada más.
 
 La *liza*, con z, era el campo donde se celebraban las justas medievales: de ahí «entrar en liza».
 
+![Torneo en vivo, con dos partidas simultáneas y la clasificación](.github/capturas/torneo.png)
+
+![Visor de partidas, con la barra y el gráfico de evaluación](.github/capturas/visor.png)
+
 ## Ejecutar desde el código
 
 Requiere Node 22.13 o posterior.
