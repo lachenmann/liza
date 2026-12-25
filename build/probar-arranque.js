@@ -32,11 +32,11 @@ async function check() {
   for (let i = 0; i < 40 && !state; i++) {
     await wait(1000);
     assert.equal(exited, null, `la app terminó sola: ${exited}`);
-    try { state = await check(); } catch (e) { last = e; }
+    // Puede responder antes de terminar de dibujarse: se insiste hasta que haya contenido.
+    try { const s = await check(); last = new Error(JSON.stringify(s)); if (s.text > 0 && s.piece) state = s; } catch (e) { last = e; }
   }
   assert.ok(state, `sin interfaz tras 40 s: ${last?.message}`);
   console.log(state);
-  assert.ok(state.text > 0 && state.piece, 'la interfaz no cargó completa');
   assert.match(state.api, /Método desconocido/);
   assert.ok(fs.existsSync(path.join(data, 'liza.db')), 'no se creó liza.db');
   console.log('Correcto: la app abre, dibuja la interfaz y crea su base.');
