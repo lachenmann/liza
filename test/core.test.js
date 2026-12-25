@@ -173,6 +173,27 @@ test('apertura: en vivo se afina, se guarda y se busca', async () => {
   await L.close();
 });
 
+test('migración desde 0.4.0: completa lo que falta y nada más', async () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const file = path.join(tmp(), 'm.db'), old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE engines(id INTEGER PRIMARY KEY, name TEXT NOT NULL, author TEXT, path TEXT NOT NULL, args TEXT NOT NULL DEFAULT '', options TEXT NOT NULL DEFAULT '{}', available TEXT NOT NULL DEFAULT '[]', deleted INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE tournaments(id INTEGER PRIMARY KEY, name TEXT NOT NULL, config TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'paused', created INTEGER NOT NULL);
+    CREATE TABLE games(id INTEGER PRIMARY KEY, tournament_id INTEGER, tournament_name TEXT, round INTEGER, tc TEXT, white_id INTEGER, black_id INTEGER, white_name TEXT, black_name TEXT, fen TEXT, opening TEXT NOT NULL DEFAULT '[]', opening_name TEXT, status TEXT NOT NULL DEFAULT 'pending', result TEXT, reason TEXT, moves TEXT, plies INTEGER, analysis TEXT, started INTEGER, finished INTEGER);
+    PRAGMA user_version=1;`);
+  const add = (name, status, moves, fen = null) => old.prepare('INSERT INTO games(opening_name,status,moves,fen,white_name,black_name,result) VALUES(?,?,?,?,?,?,?)').run(name, status, moves, fen, 'a', 'b', '1-0');
+  const J = line => JSON.stringify(uci(line).map(u => ({ u, cp: 12 })));
+  add('', 'done', J('d4 Nf6 c4 e6 Nc3 Bb4')); add(null, 'done', J('e4 e6')); add('Mi línea', 'done', J('e4 e6')); add('', 'pending', null);
+  add('', 'done', 'ilegible'); add('', 'done', null); add('', 'done', '[]', '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1');
+  const all = db => db.prepare('SELECT * FROM games ORDER BY id').all().map(r => ({ ...r })), before = all(old);
+  old.close();
+  for (let i = 0; i < 2; i++) { // la segunda vez no hay nada que hacer
+    const L = createApi(file, () => {});
+    assert.equal(L.db.get('PRAGMA user_version').user_version, 2);
+    assert.deepEqual(all(L.db.db), before.map((g, k) => ({ ...g, opening_name: ['Nimzoindia (E20)', 'Francesa (C00)'][k] ?? g.opening_name })));
+    await L.close();
+  }
+});
+
 test('calendario: todos contra todos, colores equilibrados', () => {
   for (const n of [2, 3, 4, 5, 8]) {
     const ids = Array.from({ length: n }, (_, i) => i + 1);

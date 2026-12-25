@@ -2,6 +2,7 @@
 // Copyright 2026 Alevi Peña
 // Un solo archivo SQLite con todo: motores, torneos y partidas.
 const { DatabaseSync } = require('node:sqlite');
+const { recognize } = require('./names');
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS engines(
@@ -23,6 +24,21 @@ const J = (o, ...keys) => { if (o) for (const k of keys) if (typeof o[k] === 'st
 // Para buscar sin fijarse en mayúsculas ni tildes: «dragon» encuentra «Dragón».
 const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+// Cambios de la base entre versiones: MIGRATIONS[n] lleva de user_version n+1 a n+2. No se editan: se agregan.
+const MIGRATIONS = [
+  // 0.5.0: nombre de la apertura en las partidas jugadas que no lo tienen. No toca nada más.
+  db => {
+    const set = db.prepare('UPDATE games SET opening_name=? WHERE id=?');
+    const rows = db.prepare("SELECT id, fen, moves FROM games WHERE status='done' AND COALESCE(opening_name,'')='' AND id>? ORDER BY id LIMIT 500");
+    for (let last = 0, some; (some = rows.all(last)).length;) for (const g of some) {
+      last = g.id;
+      let known = null;
+      try { known = recognize(JSON.parse(g.moves).map(m => m.u), g.fen); } catch {} // una partida ilegible se deja como está
+      if (known) set.run(known.name, g.id);
+    }
+  },
+];
+
 const LITE = 'id,tournament_id,tournament_name,round,white_id,black_id,white_name,black_name,opening_name,status,result,reason,plies,started,finished';
 
 class DB {
@@ -31,12 +47,22 @@ class DB {
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=3000;');
     this.db.exec(SCHEMA);
     this.db.function('plain', { deterministic: true }, plain);
-    this.db.exec('PRAGMA user_version=1');
+    this._migrate();
     // Si la app se cerró a la fuerza, lo que estaba en juego se vuelve a jugar.
     this.db.exec(`UPDATE games SET status='pending', started=NULL WHERE status='playing';
                   UPDATE tournaments SET status='paused' WHERE status='running';`);
   }
   close() { this.db.close(); }
+  // Todo o nada: si algo falla, la base queda como estaba. Una base de una versión posterior no se toca.
+  _migrate() {
+    const v = Math.max(1, this.db.prepare('PRAGMA user_version').get().user_version);
+    this.db.exec('BEGIN');
+    try {
+      for (const step of MIGRATIONS.slice(v - 1)) step(this.db);
+      this.db.exec(`PRAGMA user_version=${Math.max(v, MIGRATIONS.length + 1)}`);
+      this.db.exec('COMMIT');
+    } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
   all(q, ...a) { return this.db.prepare(q).all(...a).map(r => ({ ...r })); }
   get(q, ...a) { const r = this.db.prepare(q).get(...a); return r && { ...r }; }
   run(q, ...a) { return this.db.prepare(q).run(...a); }

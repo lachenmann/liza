@@ -6,6 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 - Reconoce la apertura por la posición, aunque se llegue por otro orden de jugadas, y la afina en vivo: en los tableros, el visor y la lista de partidas. Nombres en español, con código ECO. Se aplica cuando la partida no trae un nombre propio.
 - El PGN lleva la apertura en las etiquetas `ECO` y `Opening`.
+- Al abrir la base por primera vez, completa la apertura de las partidas ya jugadas que no la tenían.
 - La búsqueda de partidas no distingue tildes: «dragon» encuentra «Dragón».
 
 ## 0.4.0 - 2026-12-25
