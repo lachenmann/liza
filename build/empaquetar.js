@@ -16,6 +16,18 @@ const { execFileSync } = require('node:child_process');
       icon: path.join(__dirname, platform === 'darwin' ? 'icono.icns' : 'icono.ico'), appBundleId: 'cl.liza.app', appCategoryType: 'public.app-category.board-games',
       ignore: [/^\/(dist|test|build|personal|\.github)($|\/)/, /\.md$/],
     });
+    // Los avisos van a la vista, junto a la app. Electron ya deja ahí LICENSES.chromium.html y su LICENSE, que se renombra.
+    const at = name => path.join(dir, name);
+    fs.renameSync(at('LICENSE'), at('LICENSE.electron.txt'));
+    fs.copyFileSync(path.join(root, 'LICENSE'), at('LICENSE'));
+    fs.copyFileSync(path.join(root, 'CREDITOS.md'), at('CREDITOS.md'));
+    fs.copyFileSync(path.join(root, 'node_modules', 'chess.js', 'LICENSE'), at('LICENSE.chess.js.txt'));
+    if (platform === 'darwin') {
+      // A Aplicaciones solo se mueve Liza.app: también van dentro, antes de firmar.
+      const inside = at('Liza.app/Contents/Resources/licencias');
+      fs.mkdirSync(inside);
+      for (const f of fs.readdirSync(dir).filter(f => /^(LICENSE|CREDITOS)/.test(f))) fs.copyFileSync(at(f), path.join(inside, f));
+    }
     // macOS en Apple Silicon no abre nada sin firma; esta es local, sin certificado.
     if (platform === 'darwin' && process.platform === 'darwin') execFileSync('codesign', ['--force', '--deep', '--sign', '-', path.join(dir, 'Liza.app')], { stdio: 'inherit' });
     console.log(dir);

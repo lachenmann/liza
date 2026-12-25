@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 Alevi Peña
+// Uso: node build/verificar.js carpeta-del-paquete
+// Comprueba que estén las licencias, que la versión sea la de package.json y que no haya nada de personal/.
+const path = require('node:path'), fs = require('node:fs'), assert = require('node:assert/strict');
+(async () => {
+  const asar = await import('@electron/asar');
+  const dir = path.resolve(process.argv[2]);
+  const files = fs.readdirSync(dir, { recursive: true }).map(f => f.replaceAll('\\', '/'));
+  const asars = files.filter(f => f.endsWith('/app.asar'));
+  assert.equal(asars.length, 1, 'debe haber un solo app.asar');
+  const archive = path.join(dir, asars[0]);
+  const inside = asar.listPackage(archive, { isPack: false }).map(f => f.replaceAll('\\', '/').replace(/^\//, ''));
+  assert.ok(inside.includes('src/main.js'), 'app.asar no contiene la app');
+
+  const personal = [...files, ...inside].filter(f => f.split('/').some(p => p.toLowerCase() === 'personal'));
+  assert.deepEqual(personal, [], 'el paquete contiene personal/');
+
+  const root = path.join(__dirname, '..');
+  const same = { 'LICENSE': 'LICENSE', 'CREDITOS.md': 'CREDITOS.md', 'LICENSE.chess.js.txt': 'node_modules/chess.js/LICENSE' };
+  const marks = { 'LICENSE.electron.txt': 'Electron contributors', 'LICENSES.chromium.html': 'The Chromium Authors' };
+  for (const base of files.includes('Liza.app') ? ['', 'Liza.app/Contents/Resources/licencias'] : ['']) {
+    const read = name => fs.readFileSync(path.join(dir, base, name));
+    for (const [name, source] of Object.entries(same)) assert.ok(read(name).equals(fs.readFileSync(path.join(root, source))), `${base}/${name} no coincide con el original`);
+    for (const [name, mark] of Object.entries(marks)) assert.ok(read(name).includes(mark), `${base}/${name} no es la licencia esperada`);
+  }
+  const { version } = JSON.parse(asar.extractFile(archive, 'package.json'));
+  assert.equal(version, require('../package.json').version);
+  console.log(`Correcto: Liza ${version}, ${files.length} archivos y ${inside.length} en app.asar; licencias completas, sin personal/.`);
+})().catch(e => { console.error(e.message); process.exit(1); });
