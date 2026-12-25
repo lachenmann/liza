@@ -29,10 +29,21 @@ jobs:
       # Señuelo: comprueba que empaquetar.js deje fuera personal/ aunque exista.
       - run: mkdir -p personal/piezas && echo señuelo > personal/piezas/wK.svg
       - run: npm run dist -- ${{ matrix.target }}
-      # Se comprime antes de subir para conservar permisos y enlaces simbólicos.
-      - run: tar -czf Liza-${{ matrix.target }}.tar.gz -C dist Liza-${{ matrix.target }}
+      # Se comprime antes de subir: .tar.gz conserva permisos y enlaces simbólicos; en Windows, .zip.
+      - name: Comprimir y volver a extraer (macOS y Linux)
+        if: runner.os != 'Windows'
+        run: |
+          tar -czf Liza-${{ matrix.target }}.tar.gz -C dist Liza-${{ matrix.target }}
+          mkdir revisar && tar -xzf Liza-${{ matrix.target }}.tar.gz -C revisar
+      - name: Comprimir y volver a extraer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive dist\Liza-win32-x64 Liza-win32-x64.zip
+          Expand-Archive Liza-win32-x64.zip revisar
       - name: Verificar el contenido del paquete comprimido
-        run: mkdir revisar && tar -xzf Liza-${{ matrix.target }}.tar.gz -C revisar && node build/verificar.js revisar/Liza-${{ matrix.target }}
+        run: node build/verificar.js revisar/Liza-${{ matrix.target }}
 
       - name: Abrir la app (macOS)
         if: runner.os == 'macOS'
@@ -43,6 +54,10 @@ jobs:
       - name: Abrir la app (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a node build/probar-arranque.js revisar/Liza-linux-x64/liza --no-sandbox
+
+      - name: Abrir la app extraída del .zip (Windows)
+        if: runner.os == 'Windows'
+        run: node build/probar-arranque.js revisar/Liza-win32-x64/Liza.exe
 
       - name: Compilar el instalador (Windows)
         if: runner.os == 'Windows'
@@ -64,7 +79,7 @@ jobs:
         run: ./build/probar-instalador.ps1 -Anterior "$PWD\anterior.exe" -Nuevo "$PWD\Liza-Instalador.exe" -Version $env:VERSION
 
       - uses: actions/upload-artifact@v4
-        with: { name: "Liza-${{ matrix.target }}", path: "Liza-${{ matrix.target }}.tar.gz", if-no-files-found: error }
+        with: { name: "Liza-${{ matrix.target }}", path: "Liza-${{ matrix.target }}.${{ runner.os == 'Windows' && 'zip' || 'tar.gz' }}", if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with: { name: Liza-Instalador, path: Liza-Instalador.exe, if-no-files-found: error }

@@ -8,7 +8,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Piezas Cburnett y sonidos SFX de Enigmahack, ambos libres, en lugar del material anterior, que no tenía licencia libre. Ver `CREDITOS.md`.
 - Piezas y sonidos propios desde una carpeta `personal/` en la carpeta de datos.
 - Instalador para Windows, sin permisos de administrador. Actualizar y desinstalar conservan los datos.
-- Cada paquete incluye las licencias de Liza, chess.js y Electron, y los créditos.
+- Cada paquete incluye las licencias de Liza, de los sonidos (AGPL), de chess.js y de Electron, y los créditos.
+- La versión de Windows sin instalador se entrega en `.zip`.
 
 ## 0.2.0 - 2026-12-24
 
