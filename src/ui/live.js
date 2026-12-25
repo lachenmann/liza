@@ -24,7 +24,7 @@ function liveCard() {
   };
   const o = {
     audible: false,
-    el,
+    el, board,
     set(s) {
       if (st?.id !== s.id) { shown = ''; el.classList.remove('over'); }
       st = s;

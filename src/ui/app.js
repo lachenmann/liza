@@ -132,6 +132,7 @@ VIEWS.create = async (el, from) => {
 VIEWS.tournament = async (el, id, alive) => {
   const head = h('div'), lives = h('div.lives'), table = h('div'), list = h('div'), slots = new Map(); // puesto → LiveSlot
   el.append(head, lives, table, list);
+  trackTop(head, lives);
   let t, limit = 100, follow = null;
   // Con varios tableros suena solo uno: el primero, o el que se elija con un clic.
   // Si está abierto el mini tablero, el sonido sale de ahí.
@@ -141,6 +142,7 @@ VIEWS.tournament = async (el, id, alive) => {
     if (!x) {
       x = new LiveSlot(() => { x.card.el.remove(); slots.delete(s.slot); });
       slots.set(s.slot, x);
+      addGrip(x.card.board.el, 'vivo');
       const after = [...slots.keys()].filter(k => k > s.slot).sort((a, b) => a - b)[0];
       lives.insertBefore(x.card.el, after === undefined ? null : slots.get(after).card.el);
       x.card.el.addEventListener('click', () => call('follow', s.slot));
@@ -227,6 +229,7 @@ VIEWS.game = async (el, { id, back }, alive) => {
   if (!engines.some(e => e.id === aEngine)) aEngine = engines[0]?.id;
   let ply = g.moves.length, flip = false, live = false, busy = false;
   const board = new Board(), bd = board.el, mv = h('div.mv'), gr = h('div'), lines = h('div.lines.small'), info = h('div.small.soft', { style: 'padding:8px 0;min-height:36px' }), mark = {}, moveBtns = [];
+  addGrip(bd, 'visor');
   const fenAt = p => p ? g.moves[p - 1].fen : g.start.fen;
   const top = h('div.pl'), bottom = h('div.pl');
 
@@ -309,6 +312,7 @@ VIEWS.game = async (el, { id, back }, alive) => {
   h('div.viewer', {}, h('div', {}, top, bd, bottom, h('div.row', {}, nav('⏮', 'Inicio', () => show(0)), nav('◀', 'Anterior', () => show(ply - 1)), nav('▶', 'Siguiente', () => show(ply + 1)), nav('⏭', 'Final', () => show(g.moves.length)), btn('Girar', () => { flip = !flip; show(ply); })), info),
     h('div.side', {}, gr, mv, h('div.row', {}, h('select', { 'aria-label': 'Motor de análisis', style: 'max-width:190px', onchange: e => { aEngine = +e.target.value; if (live) show(ply); } }, engines.map(e => h('option', { value: String(e.id), selected: e.id === aEngine }, e.name))), liveBtn, full, num(aMs, v => { aMs = v; }, { style: 'width:66px', 'aria-label': 'Segundos por posición' }), h('span.small.soft', {}, 's por posición')),
       sys.running && h('div.small.soft', {}, 'Hay un torneo en marcha: analizar ahora le quita procesador a los motores que juegan.'), lines)));
+  trackTop($('.head', el), $('.viewer', el));
   drawMoves(); drawGraph(); show(ply);
   const keys = e => {
     if (/INPUT|SELECT/.test(e.target.tagName)) return;
