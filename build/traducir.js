@@ -34,7 +34,7 @@ Catalan Opening|Catalana|f
 Center Game|Apertura del centro|f
 Center Game Accepted|Apertura del centro aceptada|f
 Clemenz Opening|Apertura Clemenz|f
-Colle System|Sistema Colle
+Colle System|Peón de dama, sistema Colle
 Czech Defense|Defensa checa|f
 Danish Gambit|Gambito danés
 Danish Gambit Accepted|Gambito danés aceptado
@@ -43,8 +43,8 @@ Döry Defense|Defensa Döry|f
 Dresden Opening|Apertura Dresde|f
 Duras Gambit|Gambito Duras
 Dutch Defense|Holandesa|f
-East Indian Defense|India del este|f
-Elephant Gambit|Gambito Elefante
+East Indian Defense|India oriental|f
+Elephant Gambit|Gambito del Elefante
 English Defense|Defensa inglesa|f
 English Opening|Inglesa|f
 English Orangutan|Inglesa, Orangután|f
@@ -63,7 +63,7 @@ Indian Defense|India|f
 Irish Gambit|Gambito irlandés
 Italian Game|Italiana|f
 Kádas Opening|Apertura Kádas|f
-Kangaroo Defense|Defensa Canguro|f
+Kangaroo Defense|Defensa del Canguro|f
 King's Gambit|Gambito de rey
 King's Gambit Accepted|Gambito de rey aceptado
 King's Gambit Declined|Gambito de rey rehusado
@@ -97,7 +97,7 @@ Polish Opening|Sokolski|f
 Ponziani Opening|Ponziani|f
 Portuguese Opening|Apertura portuguesa|f
 Pseudo Queen's Indian Defense|Pseudoindia de dama|f
-Pterodactyl Defense|Defensa Pterodáctilo|f
+Pterodactyl Defense|Defensa del Pterodáctilo|f
 Queen's Gambit|Gambito de dama
 Queen's Gambit Accepted|Gambito de dama aceptado
 Queen's Gambit Declined|Gambito de dama rehusado
@@ -129,7 +129,7 @@ Trompowsky Attack|Trompowsky|f
 Valencia Opening|Apertura Valencia|f
 Van Geet Opening|Apertura Van Geet|f
 Van't Kruijs Opening|Apertura Van't Kruijs|f
-Vienna Gambit|Gambito vienés
+Vienna Gambit|Vienesa, gambito vienés
 Vienna Game|Vienesa|f
 Vulture Defense|Defensa del Buitre|f
 Wade Defense|Defensa Wade|f
@@ -146,7 +146,7 @@ const PARTS = Object.fromEntries(`
 4. Bg5|4. Ag5
 Accelerated Dragon|Dragón acelerado
 Amazon Attack|ataque Amazona
-Anti-Berlin Variation|antiberlinesa
+Anti-Berlin Variation|variante antiberlinesa
 Anti-Fried Liver Defense|defensa anti-Fegatello
 Batavo Gambit|gambito bátavo
 Batavo-Polish Attack|
@@ -165,12 +165,12 @@ Grand Prix Pterodactyl|Pterodáctilo Grand Prix
 Hyperaccelerated Pterodactyl|Pterodáctilo hiperacelerado
 Icelandic-Palme Gambit|gambito islandés Palme
 King's Indian System|sistema indio de rey
-Long Variation|larga
+Long Variation|variante larga
 Modern Bc4 Variation|moderna con Ac4
 Modern Pterodactyl|Pterodáctilo moderno
 Neo-Mongoloid Defense|
-Nimzo-American Variation|nimzoamericana
-Nimzo-Dutch Variation|nimzoholandesa
+Nimzo-American Variation|variante nimzoamericana
+Nimzo-Dutch Variation|variante nimzoholandesa
 Nimzo-English|nimzoinglesa
 Pterodactyl Variation Accepted|Pterodáctilo aceptado
 Pterodactyl Variation Declined|Pterodáctilo rehusado
@@ -182,7 +182,7 @@ Reversed Rat|Rata invertida
 Smith-Morra Declined|gambito Smith-Morra rehusado
 Spielmann-Indian|india Spielmann
 Tartakower-Indian|india Tartakower
-West Indian Defense|India del oeste
+West Indian Defense|India occidental
 Accelerated Panov Attack|ataque Pánov acelerado
 Anti-Queen's Indian System|sistema contra la India de dama
 Berlin Wall|Muro de Berlín
@@ -191,7 +191,8 @@ Big Center Variation|gran centro
 Center Attack|ataque central
 Center Gambit|gambito del centro
 Center Variation|variante central
-Central|central
+Central Break|ruptura central
+Central|variante central
 Chinese Dragon|Dragón chino
 Double Duck Formation|
 Double Fianchetto|doble fianchetto
@@ -201,7 +202,7 @@ Double Gambit Accepted|doble gambito aceptado
 Double Grob|doble Grob
 Double Pawn Sacrifice|doble sacrificio de peón
 Double Spanish|doble española
-Eastern|oriental
+Eastern|variante oriental
 Fegatello Attack|ataque Fegatello
 Fried Liver Attack|ataque Fegatello
 Fool's Mate|mate del loco
@@ -221,17 +222,18 @@ King's Gambit Reversed|gambito de rey invertido
 King's Head Opening|
 King's Indian Attack|ataque indio de rey
 King's Knight's Gambit|gambito de caballo de rey
+Lasker-Pelikan Variation|Sveshnikov
 Lion's Cave|cueva del león
 Lion's Claw|garra del león
 Lion's Jaw|mandíbula del león
-Lopez Variation|española
+Lopez Variation|variante española
 Maróczy Bind|Maróczy
 Modern Variations|moderna
 Mokele Mbembe|Mokele Mbembe
 Noah's Ark Trap|celada del arca de Noé
 Old Benoni|Benoni antigua
 Old Sicilian|siciliana antigua
-Pseudo-Catalan|pseudocatalana
+Pseudo-Catalan|variante pseudocatalana
 Queen's Gambit Invitation|invitación al gambito de dama
 Queen's Indian Variation|variante india de dama
 Reversed Closed Sicilian|siciliana cerrada invertida
@@ -269,6 +271,9 @@ const ADJ = {
   'Benoni-Indian': o('Benoni-indi'), 'Franco-Sicilian': o('francosicilian'), 'Neo-Catalan': ['neocatalán', 'neocatalana'], 'Neo-Classical': o('neoclásic'), 'Neo-Modern': o('neomodern'), 'Neo-Orthodox': o('neoortodox'),
   'Pseudo-Scandinavian': o('pseudoescandinav'), 'Pseudo-Austrian': o('pseudoaustriac'), 'Pseudo-Slav': o('pseudoeslav'), 'Pseudo-Spanish': ['pseudoespañol', 'pseudoespañola'], 'Semi-Classical': o('semiclásic'), 'Semi-Slav': o('semieslav'),
 };
+// Los que, sueltos, ya se leen como nombre: «Siciliana, cerrada». Los demás llevan «variante»: «Eslava, variante checa».
+// «Semieslava», «neocatalana» y las invertidas nombran otra apertura.
+const ALONE = new Set(['Open', 'Closed', 'Classical', 'Modern', 'Orthodox', 'Symmetrical', 'Symmetric', 'Semi-Slav', 'Neo-Catalan', 'Reversed', 'Inverted']);
 // Complementos: con sustantivo («ataque de los cuatro peones») y, para una variante, solos («cambio»).
 const TAILS = {
   Advance: ['del avance', 'avance'], Bayonet: ['Bayoneta', 'Bayoneta'], Bishop: ['de alfil'], "Bishop's": ['de alfil'], 'Bishop Check': ['del jaque de alfil'], 'Bishop Sacrifice': ['del sacrificio de alfil', 'sacrificio de alfil'], Blockade: ['del bloqueo', 'bloqueo'], Castling: ['del enroque', 'enroque'],
@@ -283,7 +288,7 @@ const TAILS = {
 const NAMES = {
   Amsterdam: 'Ámsterdam', Belgrade: 'Belgrado', Dresden: 'Dresde', Frankfurt: 'Fráncfort', Haiti: 'Haití', Napoleon: 'Napoleón', 'New England': 'Nueva Inglaterra', Perseus: 'Perseo', Pyrenees: 'Pirineos', Rio: 'Río', 'del Rio': 'del Rio', 'Santa Maria': 'Santa María', Seville: 'Sevilla', Ulysses: 'Ulises', Yerevan: 'Ereván', 'Grand Prix': 'Grand Prix', 'Fort Knox': 'Fort Knox',
   Alapin: 'Alapín', Botvinnik: 'Botvínnik', Brussels: 'Bruselas', Chelyabinsk: 'Cheliábinsk', Cologne: 'Colonia', Copenhagen: 'Copenhague', Cracow: 'Cracovia', Dragon: 'Dragón', Edinburgh: 'Edimburgo', Goteborg: 'Gotemburgo',
-  Leningrad: 'Leningrado', Lisbon: 'Lisboa', London: 'Londres', Moscow: 'Moscú', Netherlands: 'Países Bajos', Nürnberg: 'Núremberg', Panov: 'Pánov', Paris: 'París', Prague: 'Praga', Pterodactyl: 'Pterodáctilo', Stockholm: 'Estocolmo', Taimanov: 'Taimánov',
+  Leningrad: 'Leningrado', Lisbon: 'Lisboa', London: 'Londres', Moscow: 'Moscú', Netherlands: 'Países Bajos', Nürnberg: 'Núremberg', Panov: 'Pánov', Paris: 'París', Prague: 'Praga', Sokolsky: 'Sokolski', 'Sörensen': 'Sørensen', Bayonet: 'Bayoneta', Pterodactyl: 'Pterodáctilo', Stockholm: 'Estocolmo', Taimanov: 'Taimánov',
   Venice: 'Venecia', Warsaw: 'Varsovia', Zurich: 'Zúrich', 'New York': 'Nueva York', 'San Sebastian': 'San Sebastián', "St. Patrick's": 'San Patricio', 'St. George': 'San Jorge', 'St. Petersburg': 'San Petersburgo', and: 'y',
 };
 // Palabras inglesas sin traducción asentada: cortan el nombre.
@@ -335,13 +340,14 @@ function part(en, f) {
   if (noun) ws.pop();
   if (noun === NOUNS.Line && ws.at(-1) === 'Main') { noun = ['línea principal', 'f']; ws.pop(); }
   const names = [], adj = [], tails = [];
+  let odd = false; // hay un adjetivo que suelto se lee raro
   for (let i = 0; i < ws.length;) {
     const at = n => ws.slice(i, i + n).join(' ');
     let n = [3, 2, 1].find(k => i + k <= ws.length && (TAILS[at(k)] || NAMES[at(k)]));
     if (n && TAILS[at(n)]) { tails.push(TAILS[at(n)]); i += n; continue; }
     if (n) { names.push(NAMES[at(n)]); i += n; continue; }
     const w = ws[i++];
-    if (ADJ[w]) { adj.push(ADJ[w]); continue; }
+    if (ADJ[w]) { adj.push(ADJ[w]); odd ||= !ALONE.has(w); continue; }
     if (noun && MOVE.test(w)) { names.push(move(w)); continue; }
     if (noun && /^\d+$/.test(w)) { names.push(w); continue; }
     const p = proper(w);
@@ -360,9 +366,76 @@ function part(en, f) {
       const fem = /^(retirada|clavada|avalancha)/.test(tails[0][1]);
       return [tails[0][1], ...adj.map(a => a[fem ? 1 : 0]), ...after.map(a => ADJ[a][fem ? 1 : 0])].join(' ');
     }
-    if (tails.length || (noun && !names.length && !f)) head = 'variante';
+    if (tails.length || (!names.length && (!f || (odd && !after.includes('Reversed') && !ws.includes('Reversed'))))) head = 'variante';
   }
   return [head, tails[0]?.[0], ...names, ...adj.map(agree), ...rest].filter(Boolean).join(' ');
+}
+
+// Una misma variante que la fuente nombra de dos maneras, o que repite su familia: comienzo del nombre | cómo queda.
+const SAME = `
+Benoni, Benoni antigua|Benoni antigua
+Benoni, Benoni francesa|Benoni francesa
+Benoni, defensa Benoni checa|Benoni checa
+Benoni, defensa india Benoni|Benoni india
+Benoni, semi-Benoni|Semi-Benoni
+Defensa San Jorge, San Jorge|Defensa San Jorge
+Defensa de la Rata, Rata inglesa|Defensa de la Rata, variante inglesa
+Defensa del Pterodáctilo, variante occidental, Pterodáctilo|Defensa del Pterodáctilo, variante occidental
+Española, cerrada, Breyer|Española, cerrada, defensa Breyer
+Española, contragambito español, contragambito Harding|Española, contragambito español, gambito Harding
+Española, defensa Morphy, Steinitz diferida|Española, defensa Steinitz diferida
+Gambito Benko, Zaitsev|Gambito Benko, sistema Zaitsev
+Gambito de dama aceptado, variante clásica|Gambito de dama aceptado, defensa clásica
+Gambito de rey aceptado, Allgaier|Gambito de rey aceptado, gambito Allgaier
+Gambito de rey aceptado, Kieseritzky|Gambito de rey aceptado, gambito Kieseritzky
+Gambito de rey aceptado, contragambito Lopez-Gianutio|Gambito de rey aceptado, gambito de alfil, contragambito Lopez-Gianutio
+Gambito de rey aceptado, gambito de alfil, gambito Gianutio|Gambito de rey aceptado, gambito de alfil, contragambito Lopez-Gianutio
+Gambito de rey aceptado, gambito de alfil, Bledow|Gambito de rey aceptado, gambito de alfil, contragambito Bledow
+Gambito de rey rehusado, contragambito Falkbeer, Charousek|Gambito de rey rehusado, contragambito Falkbeer, gambito Charousek
+India antigua, india Tartakower|India antigua, Tartakower
+India de rey, Sämisch, ortodoxa, Bronstein|India de rey, Sämisch, defensa Bronstein
+India de rey, fianchetto, sistema yugoslavo|India de rey, fianchetto, variante yugoslava
+India, India occidental|India occidental
+India, defensa india Dzindzi|India Dzindzi
+India, india Döry|India Döry
+India, india Spielmann|India Spielmann
+India, india checa|India checa
+Inglesa, cerrada|Inglesa, siciliana invertida, sistema cerrado
+Inglesa, defensa angloindia, Anglo-Grünfeld|Inglesa, defensa Anglo-Grünfeld
+Inglesa, sistema de los cuatro caballos|Inglesa, siciliana invertida, cuatro caballos
+Inglesa, simétrica, erizo|Inglesa, simétrica, defensa del erizo
+Inglesa, variante angloholandesa|Inglesa, defensa angloholandesa
+Italiana, Giuoco Pianissimo, cuatro caballos italiana|Italiana, Giuoco Pianissimo, cuatro caballos
+Italiana, clásica, gambito Greco, italiana Dubov|Italiana, clásica, gambito Greco, Dubov
+Moderna, Averbakh|Moderna, sistema Averbakh
+Moderna, Pterodáctilo moderno|Moderna, Pterodáctilo
+Moderna, línea estándar|Moderna, defensa estándar
+Nimzoindia, Ragozin|Nimzoindia, defensa Ragozin
+Nimzoindia, variante normal, Ragozin|Nimzoindia, defensa Ragozin
+Peón de dama, Veresov|Peón de dama, ataque Veresov
+Peón de dama, Colle tradicional|Peón de dama, sistema Colle, variante tradicional
+Réti, Réti aceptada|Réti aceptada
+Siciliana, ataque Nyezhmetdinov-Rossolimo|Siciliana, Rossolimo
+Siciliana, siciliana antigua|Siciliana antigua
+Tarrasch, Dubov Tarrasch|Tarrasch, Dubov
+Vienesa, Hamppe-Muzio|Vienesa, gambito Hamppe-Muzio
+`.trim().split('\n').map(l => l.split('|'));
+
+// Lo que distingue a una parte, sin el sustantivo: «ataque Marshall» → «Marshall».
+const GENERIC = /^(?:variante|defensa|ataque|gambito|contragambito|sistema|línea|celada|de|del|el|la|los)$/;
+const core = p => p.split(' ').filter(w => !GENERIC.test(w)).map(w => w.replace(/[oa]$/, '').replace(/és$|es$/, 'es'));
+
+/** Quita la parte que repite a su vecina: «cambio, cambio moderno» → «cambio moderno». La familia no se toca. */
+function tidy(name) {
+  const out = [];
+  name.split(', ').forEach((p, i) => {
+    const last = out.at(-1), a = i > 1 ? core(last) : [], b = core(p);
+    if (!a.length || !a.every(w => b.includes(w))) out.push(p);
+    // Iguales: se conserva la que lleva sustantivo, «sistema Rubinstein, Rubinstein» → «sistema Rubinstein».
+    else if (a.length < b.length || p.split(' ').length >= last.split(' ').length) out[out.length - 1] = p;
+  });
+  const s = out.join(', '), same = SAME.find(([from]) => s === from || s.startsWith(from + ', '));
+  return same ? same[1] + s.slice(same[0].length) : s;
 }
 
 /** { name, cut }: nombre en español y la parte en inglés donde se cortó, si se cortó. Sin familia conocida, name es null. */
@@ -372,9 +445,9 @@ function translate(en) {
   const out = [fam.es];
   for (const p of parts) {
     const es = part(p, fam.f);
-    if (!es) return { name: out.join(', '), cut: p };
+    if (!es) return { name: tidy(out.join(', ')), cut: p };
     if (es !== out.at(-1)) out.push(es);
   }
-  return { name: out.join(', ') };
+  return { name: tidy(out.join(', ')) };
 }
 module.exports = { FAMILIES, translate };

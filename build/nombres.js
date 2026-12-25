@@ -8,8 +8,11 @@ const { COMMIT, rows } = require('./fuente');
 const { FAMILIES, translate } = require('./traducir');
 const { positionOf } = require('../src/core/names');
 
+// Posiciones que la fuente no nombra y Liza sí: sin esta, la Stonewall incluida se leería «Holandesa, clásica».
+const EXTRA = [{ eco: 'A90', name: 'Dutch Defense: Stonewall Variation', sans: 'd4 f5 c4 Nf6 g3 e6 Bg2 d5'.split(' ') }];
+
 (async () => {
-  const all = await rows(), out = [], cut = [], unknown = [], seen = new Set();
+  const source = await rows(), all = [...source, ...EXTRA], out = [], cut = [], unknown = [], seen = new Set();
   for (const { eco, name, sans } of all) {
     const t = translate(name);
     // Sin familia segura no hay nombre: la partida conserva el de la última posición que sí lo tenía.
@@ -24,9 +27,9 @@ const { positionOf } = require('../src/core/names');
   }
   fs.writeFileSync(path.join(__dirname, '..', 'src', 'core', 'nombres.tsv'), [
     '# Generado por build/nombres.js: no editar. Posición (los cuatro primeros campos del FEN), código ECO y nombre en español.',
-    `# Fuente: https://github.com/lichess-org/chess-openings, commit ${COMMIT} (CC0-1.0). Traducción: build/traducir.js.`,
+    `# Fuente: https://github.com/lichess-org/chess-openings, commit ${COMMIT} (CC0-1.0), más las posiciones propias de build/nombres.js. Traducción: build/traducir.js.`,
     ...out.sort(), ''].join('\n'));
-  console.log(`${all.length} posiciones de la fuente → ${out.length} con nombre; ${cut.length} recortados a la parte segura; ${unknown.length} sin familia segura`);
+  console.log(`${source.length} posiciones de la fuente y ${EXTRA.length} propia → ${out.length} con nombre; ${cut.length} recortados a la parte segura; ${unknown.length} sin familia segura`);
   if (process.argv.includes('--informe')) {
     console.log('\nFamilias:\n' + Object.entries(FAMILIES).map(([en, { es }]) => `${en} → ${es}`).join('\n'));
     console.log('\nRecortados:\n' + cut.join('\n') + '\n\nOmitidos:\n' + unknown.join('\n'));

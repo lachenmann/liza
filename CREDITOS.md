@@ -25,7 +25,7 @@ Material de terceros incluido:
 | | |
 |---|---|
 | Autor | Colaboradores de [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings) |
-| Fuente | `a.tsv` … `e.tsv`, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`. `build/variantes.js` les quita los nombres y las líneas que son comienzo de otra, y agrega las que Liza suma a Alapín y Maróczy. `build/nombres.js` guarda la posición, el código ECO y el nombre, traducido al español por `build/traducir.js`. |
+| Fuente | `a.tsv` … `e.tsv`, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`. `build/variantes.js` les quita los nombres y las líneas que son comienzo de otra, y agrega las que Liza suma a Alapín y Maróczy. `build/nombres.js` guarda la posición, el código ECO y el nombre, traducido al español por `build/traducir.js`, y agrega la posición de la Stonewall. |
 | Licencia | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es), dominio público, según el `README.md` y el `COPYING.txt` de ese repositorio. |
 
 ## Dependencias

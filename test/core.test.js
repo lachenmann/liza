@@ -121,15 +121,35 @@ test('apertura: el recorrido rápido coincide con chess.js', () => {
   for (const l of themes.linesOf(themes.parse('d4').key).filter((_, i) => i % 12 === 0)) assert.deepEqual(names.recognize(l.moves), slow(l.moves), l.moves.join(' '));
 });
 
-test('apertura: nunca reemplaza un nombre propio', () => {
+test('apertura: afina los nombres de Liza y nunca los de un archivo', () => {
   const k = { name: 'Siciliana, Najdorf (B90)', ply: 10 };
   assert.equal(names.pick('', 'none', 0, k), k.name);
   assert.equal(names.pick('', 'file', 8, k), k.name);
   assert.equal(names.pick(null, 'none', 0, null), '');
   assert.equal(names.pick('Mi línea', 'file', 4, k), 'Mi línea');
   assert.equal(names.pick('B20', 'file', 4, k), 'B20');
-  assert.equal(names.pick('Siciliana, Najdorf', 'builtin', 10, k), 'Siciliana, Najdorf');
-  assert.equal(names.pick('Siciliana (B96)', 'theme', 10, k), 'Siciliana (B96)');
+  assert.equal(names.pick('B20 Siciliana (B20)', 'file', 4, k), 'B20 Siciliana (B20)');
+  // Aperturas incluidas y variantes de un tema
+  assert.equal(names.pick('Siciliana, Najdorf', 'builtin', 12, k), k.name);
+  assert.equal(names.pick('Siciliana (B96)', 'theme', 14, k), k.name);
+  assert.equal(names.pick('Siciliana, Najdorf', 'builtin', 10, null), 'Siciliana, Najdorf');
+  assert.equal(called('e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5'), 'Siciliana, Sveshnikov (B33)');
+  assert.equal(called('d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5'), 'Eslava, variante checa (D17)');
+  assert.equal(called('e4 e6 d4 d5 e5'), 'Francesa, avance (C02)');
+  // Sin partes repetidas y con una sola forma para cada variante
+  assert.equal(called('e4 c5 Nf3 Nc6 Bb5 g6'), 'Siciliana, Rossolimo, fianchetto (B31)');
+  assert.equal(called('d4 c5'), 'Benoni antigua (A43)');
+  assert.equal(called('d4 c5 d5 Nf6'), 'Benoni india (A43)');
+  assert.equal(called('d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3'), 'Grünfeld, cambio moderno (D85)');
+  assert.equal(called('e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 Be7'), 'Gambito de rey aceptado, gambito Kieseritzky, defensa Polerio (C39)');
+  assert.equal(called('d4 Nf6 c4 g6 Nc3 Bg7 e4 d6'), 'India de rey, variante normal (E70)');
+  assert.equal(called('e4 e5 Nf3 d5'), 'Gambito del Elefante (C40)');
+  assert.equal(called('e4 c5 Nc3'), 'Siciliana, cerrada (B23)');
+  assert.equal(called(op.BUILTIN.find(o => o.name === 'Holandesa, Stonewall').sans.join(' ')), 'Holandesa, Stonewall (A90)');
+  for (const t of themes.THEMES) { // ninguna variante pierde precisión: lo reconocido no es anterior a la posición del tema
+    const { key } = themes.parse(t.moves);
+    for (const l of themes.linesOf(key).filter((_, i) => i % 5 === 0)) assert.ok(names.recognize(l.moves).ply > l.keys.indexOf(key), l.moves.join(' '));
+  }
   // Tema desde su posición base: se afina, salvo que lo reconocido sea anterior a esa posición
   assert.equal(names.pick('Siciliana', 'theme', 2, k), k.name);
   assert.equal(names.pick('1. e4 c5 2. a3', 'theme', 11, k), '1. e4 c5 2. a3');
@@ -305,8 +325,10 @@ test('torneo completo, pausa, reanudación, PGN y persistencia', async () => {
   T = L.api.tournament(t);
   assert.equal(T.status, 'done');
   assert.equal(T.standings.reduce((s, r) => s + r.pts, 0), 12);
-  // Cada par de partidas repite la apertura con colores cambiados
-  assert.equal(T.games[0].opening_name, T.games[1].opening_name);
+  // Cada par de partidas repite la apertura con colores cambiados, y su nombre se afina según lo jugado
+  const [g0, g1] = [0, 1].map(i => L.api.game(T.games[i].id));
+  assert.deepEqual(g0.opening, g1.opening);
+  for (const g of [g0, g1]) assert.equal(g.opening_name, slow(g.moves.map(m => m.u)).name);
   assert.equal(T.games[0].white_id, T.games[1].black_id);
   for (const { id } of T.games) {
     const c = new Chess(); c.loadPgn(L.api.pgn(id));

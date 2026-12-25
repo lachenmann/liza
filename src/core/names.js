@@ -36,13 +36,14 @@ const split = name => {
 
 /**
  * Nombre que corresponde a una partida. own: el que trae; source: de dónde salió su apertura; book: medias jugadas de
- * esa apertura; known: última posición conocida, { name, ply }. Lo reconocido solo vale si no hay un nombre más preciso:
- * sin nombre, o desde la posición base de un tema.
+ * esa apertura; known: última posición conocida, { name, ply }. Un nombre que venga de un archivo nunca se reemplaza.
+ * El de un tema jugado desde su posición base se conserva si lo reconocido es anterior a ella.
  */
 function pick(own, source, book, known) {
   if (!known) return own || '';
-  if (!own) return known.name;
-  return source === 'theme' && !/\([A-E]\d\d\)$/.test(own) && known.ply >= book ? known.name : own;
+  if (!own || source === 'builtin') return known.name;
+  if (source !== 'theme') return own;
+  return /\([A-E]\d\d\)$/.test(own) || known.ply >= book ? known.name : own;
 }
 
 /**
