@@ -72,7 +72,7 @@ Section "Liza (obligatorio)"
   !insertmacro EsperarCierre
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
-  File /r "${ORIGEN}/*.*"
+  File /r "${ORIGEN}\*.*"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
   CreateShortcut "$SMPROGRAMS\Liza.lnk" "$INSTDIR\Liza.exe"
   WriteRegStr HKCU "${CLAVE}" "DisplayName" "Liza"
