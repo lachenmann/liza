@@ -30,9 +30,20 @@ Requiere Node 22.13 o posterior.
 - Pierde quien agota el tiempo, juega algo ilegal o se cae. Tablas y victorias claras se adjudican (se puede apagar).
 - Pausa y reanudación. Si la app se cierra, las partidas a medias se juegan de nuevo.
 - Mini tablero siempre visible, para seguir el torneo mientras usas otros programas.
+- «Ver en el teléfono»: sigue el torneo desde el navegador del teléfono, en la misma red wifi, sin instalar nada (ver más abajo).
 - Todas las partidas quedan en la base, con evaluación, profundidad y tiempo por jugada. Visor, motor en vivo, análisis de la partida completa y exportación a PGN.
 
 No incluye: Chess960, tablas de finales, formato suizo, *pondering* ni motores WinBoard/XBoard.
+
+## Ver en el teléfono
+
+Botón «Ver en el teléfono» → encender → escanear el código QR con la cámara. Se ven las partidas en vivo, la tabla y las partidas terminadas, jugada a jugada.
+
+- Solo se puede mirar: desde el teléfono no se puede iniciar, pausar ni borrar nada, y no se muestran rutas ni la configuración de los motores.
+- Viene apagado, y se apaga al cerrar Liza. Escucha solo en la dirección de tu red local que elijas; no usa internet.
+- La dirección lleva una clave al azar, distinta cada vez que abres Liza. «Renovar clave» la cambia y desconecta a quien esté mirando.
+- La conexión no va cifrada (HTTP): úsala en tu red, no en una wifi pública.
+- Si el teléfono no conecta, revisa que esté en la misma red, que no sea una red de invitados y que el cortafuegos del equipo permita a Liza recibir conexiones en redes privadas.
 
 ## Licencia y créditos
 
@@ -58,8 +69,12 @@ No lo sincronices entre dos equipos con la app abierta.
 | `src/core/names.js` | Reconoce la apertura (`nombres.tsv`, generado por `build/nombres.js`) |
 | `src/core/analysis.js` | Análisis posterior |
 | `src/core/db.js` | SQLite |
+| `src/core/replay.js` | Recorre una partida guardada |
+| `src/core/phone.js` | «Ver en el teléfono»: encendido, clave y envío de cambios |
+| `src/core/phone-server.js` | Su servidor de solo lectura, en un hilo aparte |
+| `src/core/qr.js` | Código QR |
 | `src/core/api.js` | Lo que la interfaz puede pedir |
-| `src/ui/` | Interfaz, sin frameworks |
+| `src/ui/` | Interfaz, sin frameworks (`phone.*` es la página del teléfono) |
 
 `src/core` no depende de Electron, y por eso se prueba con `node --test`.
 

@@ -15,6 +15,10 @@ const AGPL = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0';
   const archive = path.join(dir, asars[0]);
   const inside = asar.listPackage(archive, { isPack: false }).map(f => f.replaceAll('\\', '/').replace(/^\//, ''));
   assert.ok(inside.includes('src/main.js'), 'app.asar no contiene la app');
+  // Todo lo que hay en src/ tiene que ir dentro, y en particular lo que solo se abre al usarlo.
+  const sources = fs.readdirSync(path.join(__dirname, '..', 'src'), { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !f.name.startsWith('.')).map(f => path.relative(path.join(__dirname, '..'), path.join(f.parentPath, f.name)).replaceAll('\\', '/'));
+  const used = ['core/nombres.tsv', 'core/variantes.tsv', 'core/names.js', 'core/phone.js', 'core/phone-server.js', 'core/qr.js', 'core/replay.js', 'ui/phone.html', 'ui/phone.css', 'ui/phone.js'].map(f => `src/${f}`);
+  assert.deepEqual([...new Set([...used, ...sources])].filter(f => !inside.includes(f)), [], 'faltan archivos en app.asar');
 
   const personal = [...files, ...inside].filter(f => f.split('/').some(p => p.toLowerCase() === 'personal'));
   assert.deepEqual(personal, [], 'el paquete contiene personal/');

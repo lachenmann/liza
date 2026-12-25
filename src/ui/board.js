@@ -74,7 +74,7 @@ class Board {
       if (i >= 0) { [[src, p]] = free.splice(i, 1); }
       else {
         const el = document.createElementNS(SVG, 'image');
-        el.setAttribute('href', `liza://recursos/piezas/${code}.svg`); el.setAttribute('width', 45); el.setAttribute('height', 45);
+        el.setAttribute('href', `${RES}piezas/${code}.svg`); el.setAttribute('width', 45); el.setAttribute('height', 45);
         p = { code, el };
         if (s === to && from && old.has(from)) src = from; // coronación: la dama llega desde la casilla del peón
       }
@@ -136,7 +136,7 @@ const Sound = {
   init() {
     const read = () => { try { this.on = localStorage.getItem('sonido') !== 'no'; } catch {} };
     read(); addEventListener('storage', read); // el botón está en la otra ventana
-    for (const n of ['Move', 'Capture', 'Check', 'GenericNotify']) { this.cache[n] = new Audio(`liza://recursos/sonidos/${n}.mp3`); this.cache[n].preload = 'auto'; }
+    for (const n of ['Move', 'Capture', 'Check', 'GenericNotify']) { this.cache[n] = new Audio(`${RES}sonidos/${n}.mp3`); this.cache[n].preload = 'auto'; }
   },
   toggle() { this.on = !this.on; try { localStorage.setItem('sonido', this.on ? 'si' : 'no'); } catch {} if (this.on) this.play('Move'); },
   play(n) {
@@ -147,4 +147,4 @@ const Sound = {
   },
   move(san, check) { this.play(check ? 'Check' : san.includes('x') ? 'Capture' : 'Move'); },
 };
-Sound.init();
+if (window.liza) Sound.init(); // el teléfono tiene el suyo: ver phone.js

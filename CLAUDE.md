@@ -22,6 +22,7 @@ Electron, JavaScript sin framework ni compilación. Única dependencia de ejecuc
 - El torneo guarda una copia de la configuración de los motores al crearse.
 - Si un motor no arranca, el torneo se pausa; si se cae a mitad de partida, pierde.
 - Las partidas interrumpidas vuelven a `pending`. Borrar un torneo no borra sus partidas.
+- «Ver en el teléfono» (`src/core/phone*.js`): solo lectura, apagado por defecto, en la IP local elegida y nunca en todas las interfaces, con clave en la dirección y comprobación de `Host`. Archivos y campos por lista cerrada: no agregar rutas que cambien algo ni enviar filas enteras de la base. Corre en un hilo aparte para no estorbar los relojes.
 - Evaluaciones siempre desde el punto de vista de las blancas.
 - `appBundleId` `cl.liza.app` y nombre `Liza`: no cambiarlos (de ahí sale la carpeta de datos).
 

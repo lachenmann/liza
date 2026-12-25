@@ -147,7 +147,7 @@ function createWindow() {
 app.whenReady().then(() => {
   protocol.handle('liza', serveResource);
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
-  try { core = createApi(path.join(app.getPath('userData'), 'liza.db'), emit); }
+  try { core = createApi(path.join(app.getPath('userData'), 'liza.db'), emit, { phone: { personal: path.join(app.getPath('userData'), 'personal') } }); }
   catch (e) { dialog.showErrorBox('Liza no pudo abrir la base de datos', e.message); closing = true; return app.quit(); }
   Menu.setApplicationMenu(process.platform === 'darwin'
     ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);

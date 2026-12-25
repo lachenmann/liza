@@ -123,6 +123,12 @@ details summary{cursor:pointer;color:var(--soft);padding:14px 0}
 .lines div{padding:4px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}.lines b{min-width:52px;font-weight:600}
 .lines{min-height:96px}
 .key{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+nav button.lit{color:var(--accent)}nav button.lit::after{content:" ●";font-size:9px;vertical-align:1px}
+.phone-box{width:380px;max-width:92vw;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:18px 20px;outline:0}
+.phone-box::backdrop{background:rgb(0 0 0/.4)}.phone-box h1{font-size:18px}.phone-box p{margin:10px 0}
+.phone-box .switch{padding:14px 0 8px;font-weight:600}
+.qr{display:block;width:100%;max-width:264px;margin:10px auto;border-radius:6px}
+.url{overflow-wrap:anywhere;user-select:text;text-align:center}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:.2s;max-width:600px}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 /* Mini tablero: todo se mide en --u, la centésima parte del ancho, y crece con la ventana.

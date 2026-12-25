@@ -9,6 +9,7 @@ const listeners = {};
 window.liza.on(e => {
   if (e.type === 'problem') toast(e.message, 12000);
   if (e.type === 'mini') miniOpen = e.open;
+  if (e.type === 'phone') phoneChanged();
   listeners[e.type]?.(e);
 });
 const TABS = [['tournaments', 'Torneos'], ['games', 'Partidas'], ['engines', 'Motores']];
@@ -21,12 +22,47 @@ async function go(name, arg) {
   const tab = { tournament: 'tournaments', create: 'tournaments', game: 'games', engine: 'engines' }[name] || name;
   $('#nav').replaceChildren(h('div.brand', {}, 'Liza'),
     ...TABS.map(([k, l]) => h('button', { class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null, onclick: () => go(k) }, l)),
-    h('div.sp'), h('button.small', { 'aria-pressed': String(Sound.on), title: 'Sonido de las jugadas', onclick: e => { Sound.toggle(); e.currentTarget.textContent = `Sonido: ${Sound.on ? 'sí' : 'no'}`; e.currentTarget.setAttribute('aria-pressed', String(Sound.on)); } }, `Sonido: ${Sound.on ? 'sí' : 'no'}`), h('button.small', { onclick: () => call('openData'), title: 'Abre la carpeta con el archivo liza.db' }, 'Base de datos'));
+    h('div.sp'), h('button.small', { id: 'phone', onclick: phoneDialog, title: 'Mirar los torneos desde el teléfono, en la misma red wifi' }, 'Ver en el teléfono'), h('button.small', { 'aria-pressed': String(Sound.on), title: 'Sonido de las jugadas', onclick: e => { Sound.toggle(); e.currentTarget.textContent = `Sonido: ${Sound.on ? 'sí' : 'no'}`; e.currentTarget.setAttribute('aria-pressed', String(Sound.on)); } }, `Sonido: ${Sound.on ? 'sí' : 'no'}`), h('button.small', { onclick: () => call('openData'), title: 'Abre la carpeta con el archivo liza.db' }, 'Base de datos'));
+  phoneMark();
   const el = h('div');
   await VIEWS[name](el, arg, () => mine === token);
   if (mine !== token) return;
   view.replaceChildren(el);
   view.scrollTop = 0;
+}
+
+// ---------- ver en el teléfono
+let phoneOn = false, drawPhone = null;
+const phoneMark = () => $('#phone')?.classList.toggle('lit', phoneOn);
+async function phoneChanged() { phoneOn = (await call('phone')).on; phoneMark(); drawPhone?.(); }
+function phoneDialog() {
+  const box = h('div'), dlg = h('dialog.phone-box', { 'aria-label': 'Ver en el teléfono', onclick: e => { if (e.target === dlg) dlg.close(); } }, box);
+  let busy = false, before = '';
+  const act = async f => { if (busy) return; busy = true; try { await f(); } catch {} finally { busy = false; before = ''; draw(); } }; // el error ya se avisó
+  const draw = async () => {
+    const s = await call('phone');
+    if (!dlg.isConnected || busy || before === JSON.stringify(s)) return; // sin cambios, no se redibuja: no se pierde el foco
+    before = JSON.stringify(s);
+    const focus = document.activeElement?.dataset?.k;
+    const many = s.addresses.length > 1;
+    box.replaceChildren(h('div.row', {}, h('h1.grow', {}, 'Ver en el teléfono'), btn('Cerrar', () => dlg.close(), '', { 'data-k': 'close' })),
+      h('label.ckb.switch', {}, h('input', { type: 'checkbox', role: 'switch', 'data-k': 'on', checked: s.on, disabled: !s.on && !s.addresses.length, onchange: e => act(() => call('phoneSet', { on: e.target.checked })) }), h('span', {}, s.on ? 'Encendido' : 'Apagado')),
+      many || s.gone ? h('div.row', {}, h('span.soft', {}, 'Red'), h('select', { 'aria-label': 'Red', 'data-k': 'net', onchange: e => act(() => call('phoneSet', { on: s.on, address: e.target.value })) },
+        s.gone && h('option', { value: s.address, selected: true, disabled: true }, `${s.address} (desconectada)`), s.addresses.map(a => h('option', { value: a.address, selected: a.address === (s.address || s.addresses[0].address) }, `${a.address} · ${a.name}`)))) : '',
+      ...(s.on ? [
+        s.gone ? h('p.bad', {}, 'Este equipo cambió de red. Elige la nueva y vuelve a escanear el código.') : h('div', { html: `<svg class="qr" viewBox="0 0 ${s.qr.size} ${s.qr.size}" role="img" aria-label="Código QR con la dirección" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${s.qr.path}" fill="#000"/></svg>` }),
+        h('p.small.url', {}, s.url),
+        h('p.soft.small', { role: 'status' }, s.watching ? `${s.watching} ${s.watching === 1 ? 'teléfono mirando' : 'teléfonos mirando'}.` : 'Escanea el código con la cámara del teléfono, conectado a la misma red wifi.'),
+        h('div.row', {}, btn('Copiar dirección', async () => { await call('copy', s.url); toast('Dirección copiada.', 1500); }, '', { 'data-k': 'copy' }), btn('Renovar clave', () => act(() => call('phoneRenew')), '', { 'data-k': 'key', title: 'La dirección anterior deja de servir y se desconecta a quien esté mirando' })),
+      ] : [h('p.soft', {}, s.addresses.length ? 'Muestra las partidas en vivo, la tabla y las partidas terminadas en el navegador del teléfono, sin instalar nada. Solo se puede mirar.' : 'Este equipo no está conectado a una red local.')]),
+      h('p.soft.small', {}, 'Quien tenga la dirección puede mirar mientras esté encendido. La conexión no va cifrada: úsala solo en una red de confianza. Se apaga al cerrar Liza.'));
+    if (focus) $(`[data-k="${focus}"]`, box)?.focus();
+  };
+  drawPhone = draw;
+  const timer = setInterval(draw, 2000); // por si el equipo cambia de red
+  dlg.addEventListener('close', () => { clearInterval(timer); drawPhone = null; document.body.append($('#toast')); dlg.remove(); });
+  dlg.append($('#toast')); // un cuadro modal tapa lo que queda fuera de él
+  document.body.append(dlg); dlg.showModal(); draw();
 }
 
 const VIEWS = {};

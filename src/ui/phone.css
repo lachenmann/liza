@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+   Copyright 2026 Alevi Peña
+   Página del teléfono. La paleta y el tablero vienen de style.css. */
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
+.phone{position:fixed;inset:0;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "notice" "view" "nav";font-size:15px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.phone [hidden]{display:none!important}
+.phone button.b{min-height:44px;min-width:44px}
+#top{grid-area:top;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;min-width:0}
+#top .t{flex:1;min-width:0;font-weight:650;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top select{flex:1;min-width:0;min-height:44px;font-weight:600;text-overflow:ellipsis}
+#top button{all:unset;box-sizing:border-box;min-width:44px;height:44px;border-radius:8px;display:grid;place-items:center;color:var(--soft);font-size:13px;padding:0 8px;cursor:pointer}
+#top button[aria-pressed=true]{color:var(--accent)}
+#notice{grid-area:notice;background:var(--ink);color:var(--bg);padding:8px 14px;font-size:13.500px}
+.phone main{grid-area:view;padding:0;overflow:hidden auto;overscroll-behavior:contain}
+.phone nav{grid-area:nav;flex-direction:row;gap:0;padding:0;border:0;border-top:1px solid var(--line)}
+.phone nav button{flex:1;text-align:center;padding:14px 4px;border-radius:0}
+.phone nav button.on{background:none;color:var(--accent);box-shadow:inset 0 2px var(--accent)}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.page{padding:4px 14px 24px}
+.phone .empty{padding:48px 20px;margin:0 auto;text-align:center}
+
+/* En vivo: un tablero por pantalla; con varios, se desliza. */
+.stage{height:100%;display:flex;flex-direction:column}
+.deck{flex:1;min-height:0;display:flex;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.deck::-webkit-scrollbar{display:none}
+.dots{display:flex;justify-content:center;gap:2px;height:26px;flex:none}
+.dots button{all:unset;width:26px;height:26px;display:grid;place-items:center;cursor:pointer}
+.dots button::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--line)}
+.dots button.on::before{background:var(--accent)}
+/* El tablero ocupa el ancho, salvo que no quepa a lo alto. --h: alto de la zona visible (phone.js). */
+.phone .live,.play{--bar:22px;--b:min(100cqw - 20px,var(--h,600px) - 130px + var(--bar))}
+.phone .live{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;padding:0 10px 6px}
+.phone .deck,.phone .viewbox{container-type:inline-size}
+.phone .live>*,.play>*{width:var(--b);max-width:100%}
+.phone .ebar{width:var(--bar)}.phone .bwrap{gap:5px}
+.phone .pl{padding:6px 0;font-size:16px;flex:none;height:42px}
+.phone .pl .ck{font-size:17px;min-width:70px}
+.phone .snd,.phone .live .tt,.phone .live .pv{display:none}
+.phone .op{padding:0;height:20px;flex:none;font-size:13.500px}
+.phone .live .ex{display:block;flex:1;min-height:0;padding-top:4px}
+.phone .lm{height:100%;max-height:none;border:0;padding:2px 0;font-size:13.500px;color:var(--soft)}
+
+/* Tabla y lista */
+.phone h1{font-size:18px;padding:6px 0 2px}
+.phone th,.phone td{padding:9px 7px}
+.phone .scroll{margin:0 -14px;padding:0 14px}
+.sticky{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;width:100%;padding:11px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.gm:active{background:var(--hover)}
+.gm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm .soft{grid-column:1/-1}.gm .win{font-weight:650}.gm .r{color:var(--soft)}.gm .res{color:var(--ink);font-weight:650}
+.more{padding:14px 0;text-align:center}
+
+/* Partida terminada */
+.viewbox{height:100%}
+.play{height:100%;display:flex;flex-direction:column;align-items:center;padding:0 10px}
+.ctl2{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;flex:none;padding:4px 0 8px}
+.ctl2 button.b{padding:0;font-size:17px}
+.end{flex:none;font-size:13.500px;color:var(--soft);height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mvs{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 0;line-height:1.900;position:relative}
+.mvs button{all:unset;padding:4px 5px;border-radius:4px;cursor:pointer}
+.mvs button.on{background:var(--accent);color:var(--on)}.mvs i{font-style:normal;color:var(--soft);padding-left:4px}
+
+/* Horizontal: la barra pasa al costado y el tablero ocupa todo el alto. */
+@media (orientation:landscape) and (max-height:560px){
+  .phone{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 92px;grid-template-areas:"view top" "view nav"}
+  #notice{grid-area:view;align-self:start;z-index:1}
+  #top{flex-direction:column;padding:6px 4px;align-items:stretch;border-left:1px solid var(--line)}
+  #top .t{display:none}#top select{flex:none;width:100%;font-size:12px;padding:4px}
+  .phone nav{flex-direction:column;border:0;border-left:1px solid var(--line);justify-content:flex-end}
+  .phone nav button{flex:none;padding:11px 4px;font-size:13px}.phone nav button.on{box-shadow:inset 2px 0 var(--accent)}
+  .phone .live,.play{--b:min(62cqw,var(--h,340px) - 14px + var(--bar) + 5px);display:grid;grid-template-columns:var(--b) minmax(0,1fr);gap:0 14px;padding:7px 10px;align-items:start}
+  .phone .live>*,.play>*{width:auto}
+  .phone .live{grid-template-rows:42px 20px minmax(0,1fr) 42px;grid-template-areas:"m b" "m o" "m x" "m w"}
+  .phone .live .bd,.play .bwrap{grid-area:m}.phone .live .pl.b{grid-area:b}.phone .live .pl.w{grid-area:w}.phone .live .op{grid-area:o}.phone .live .ex{grid-area:x;height:100%;overflow:hidden}
+  .dots{position:fixed;top:62px;right:env(safe-area-inset-right);width:92px}
+  .play{grid-template-rows:42px 42px 20px 20px minmax(0,1fr) auto;grid-template-areas:"m t" "m l" "m o" "m e" "m v" "m c"}
+  .play .top{grid-area:t}.play .low{grid-area:l}.play .op{grid-area:o}.play .end{grid-area:e}.play .mvs{grid-area:v;height:100%}.play .ctl2{grid-area:c;padding:4px 0 0}
+}

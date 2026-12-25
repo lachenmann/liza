@@ -2,13 +2,13 @@
 // Copyright 2026 Alevi Peña
 // Todo lo que la interfaz puede pedir. Sin dependencia de Electron, para poder probarlo.
 const os = require('node:os');
-const { Chess, DEFAULT_POSITION } = require('chess.js');
 const { DB } = require('./db');
 const { Runner } = require('./runner');
 const { Analyzer } = require('./analysis');
 const { probe } = require('./engine');
 const { schedule, standings, pairings, cycles } = require('./schedule');
-const { uciToMove } = require('./game');
+const { replay } = require('./replay');
+const { Phone } = require('./phone');
 const openings = require('./openings');
 const themes = require('./themes');
 const { toPgn } = require('./pgn');
@@ -28,11 +28,13 @@ function cleanTc(tc) {
   throw new Error('Control de tiempo desconocido.');
 }
 
-function createApi(file, emit) {
+// phone: { personal } y, en las pruebas, { addresses, port }: ver phone.js.
+function createApi(file, emit, { phone: phoneOptions } = {}) {
   names.load(); // ahora, y no en medio de una partida
   const db = new DB(file);
   const runner = new Runner(db);
   const analyzer = new Analyzer(emit);
+  const phone = new Phone({ ...phoneOptions, runner, file, onChange: () => emit({ type: 'phone' }), onProblem: message => emit({ type: 'problem', message }) });
   // Qué puesto se sigue: es el tablero que suena y el que muestra el mini tablero. Se decide aquí
   // para que las dos ventanas coincidan. Si el puesto se queda sin partidas, pasa al primero que siga.
   const active = new Set();
@@ -126,22 +128,15 @@ function createApi(file, emit) {
     startTournament: id => { runner.start(id).catch(e => emit({ type: 'problem', message: e.message })); },
     pauseTournament: () => runner.pause(),
     stopTournament: () => runner.stop(),
-    deleteTournament: async id => { if (runner.tid === id) await runner.stop(); db.deleteTournament(id); },
+    deleteTournament: async id => { if (runner.tid === id) await runner.stop(); db.deleteTournament(id); phone.changed(); },
 
     games: f => db.searchGames(f),
     game: id => {
       const g = db.game(id);
       if (!g) return null;
-      const c = new Chess(g.fen || DEFAULT_POSITION);
-      const start = { fen: c.fen(), n: c.moveNumber(), turn: c.turn(), check: c.inCheck() };
-      let known = names.nameOf(start.fen);
-      start.opening = known;
-      const moves = (g.moves || []).map(m => { c.move(uciToMove(m.u)); const fen = c.fen(); known = names.nameOf(fen) || known; return { ...m, fen, check: c.inCheck(), opening: known }; });
-      // Si el nombre guardado es el reconocido, se muestra el de cada momento; si es propio, siempre ese.
-      if (g.opening_name && g.opening_name !== known) for (const m of [start, ...moves]) m.opening = g.opening_name;
-      return { ...g, start, moves };
+      return { ...g, ...replay(g) };
     },
-    deleteGame: id => db.deleteGame(id),
+    deleteGame: id => { db.deleteGame(id); phone.changed(); },
     pgn: id => toPgn(db.game(id)),
 
     analyze: (engineId, fen) => analyzer.position(db.engine(engineId), fen),
@@ -152,7 +147,11 @@ function createApi(file, emit) {
       return a;
     },
     analyzeGameStop: () => analyzer.cancelGame?.(),
+
+    phone: () => phone.state(),
+    phoneSet: ({ on, address }) => phone.set({ on: !!on, address }),
+    phoneRenew: () => phone.renew(),
   };
-  return { api, db, runner, async close() { clearTimeout(leaving); analyzer.stop(); analyzer.cancelGame?.(); await runner.stop(); db.close(); } };
+  return { api, db, runner, phone, async close() { clearTimeout(leaving); await phone.stop(); analyzer.stop(); analyzer.cancelGame?.(); await runner.stop(); db.close(); } };
 }
 module.exports = { createApi };

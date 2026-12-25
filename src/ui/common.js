@@ -2,6 +2,8 @@
 // Copyright 2026 Alevi Peña
 'use strict';
 // Lo que comparten la ventana principal y el mini tablero: elementos, llamadas y formatos.
+// En la app, piezas y sonidos llegan por el protocolo propio; en el teléfono, junto a la página.
+const RES = window.liza ? 'liza://recursos/' : '';
 const $ = (s, el = document) => el.querySelector(s);
 
 function h(tag, props = {}, ...kids) {
