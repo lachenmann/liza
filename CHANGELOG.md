@@ -2,11 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
 
-## Sin publicar
+## 0.3.0 - sin publicar
 
 - Licencia GPL-3.0-or-later (antes MIT).
 - Piezas Cburnett y sonidos SFX de Enigmahack, ambos libres, en lugar del material anterior, que no tenía licencia libre. Ver `CREDITOS.md`.
 - Piezas y sonidos propios desde una carpeta `personal/` en la carpeta de datos.
+- Instalador para Windows, sin permisos de administrador. Actualizar y desinstalar conservan los datos.
+- Cada paquete incluye las licencias de Liza, chess.js y Electron, y los créditos.
 
 ## 0.2.0 - 2026-12-24
 
