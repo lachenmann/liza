@@ -16,9 +16,14 @@ function Invoke-Silent($exe) {
   if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "$exe no terminó en 2 minutos" }
   $p.ExitCode
 }
+# La fecha se lee de cada archivo: en los listados, NTFS actualiza con retraso la de las carpetas.
 function Get-DataState { Get-ChildItem $datos -Recurse -Force | Sort-Object FullName | ForEach-Object {
-  '{0}|{1}|{2}' -f $_.FullName, $_.LastWriteTimeUtc.Ticks, $(if (-not $_.PSIsContainer) { (Get-FileHash $_.FullName).Hash }) } | Out-String }
-function Assert-Data { Assert ((Get-DataState) -ceq $script:estado) '%APPDATA%\Liza sigue idéntica' }
+  '{0}|{1}|{2}' -f $_.FullName, [IO.File]::GetLastWriteTimeUtc($_.FullName).Ticks, $(if (-not $_.PSIsContainer) { (Get-FileHash $_.FullName).Hash }) } }
+function Assert-Data {
+  $cambios = Compare-Object $script:estado @(Get-DataState)
+  if ($cambios) { $cambios | Format-Table -AutoSize -Wrap | Out-String | Write-Host }
+  Assert (-not $cambios) '%APPDATA%\Liza sigue idéntica'
+}
 function Assert-Installed($v) {
   Assert (Test-Path "$app\Liza.exe") 'Liza.exe está instalada'
   Assert ((Get-ItemProperty $clave).DisplayVersion -eq $v) "el registro indica la versión $v"
@@ -30,7 +35,7 @@ Assert (-not (Test-Path $datos)) 'el equipo parte sin datos de Liza'
 New-Item -ItemType Directory "$datos\personal\piezas" | Out-Null
 Set-Content "$datos\liza.db" 'base de prueba'
 Set-Content "$datos\personal\piezas\wK.svg" 'pieza de prueba'
-$estado = Get-DataState
+$estado = @(Get-DataState)
 
 Write-Host 'Instalar la versión anterior'
 Assert ((Invoke-Silent $Anterior) -eq 0) 'el instalador termina con código 0'
