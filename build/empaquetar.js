@@ -19,8 +19,7 @@ const { execFileSync } = require('node:child_process');
     // Los avisos van a la vista, junto a la app. Electron ya deja ahí LICENSES.chromium.html y su LICENSE, que se renombra.
     const at = name => path.join(dir, name);
     fs.renameSync(at('LICENSE'), at('LICENSE.electron.txt'));
-    fs.copyFileSync(path.join(root, 'LICENSE'), at('LICENSE'));
-    fs.copyFileSync(path.join(root, 'CREDITOS.md'), at('CREDITOS.md'));
+    for (const f of ['LICENSE', 'LICENSE.AGPL-3.0.txt', 'CREDITOS.md']) fs.copyFileSync(path.join(root, f), at(f));
     fs.copyFileSync(path.join(root, 'node_modules', 'chess.js', 'LICENSE'), at('LICENSE.chess.js.txt'));
     if (platform === 'darwin') {
       // A Aplicaciones solo se mueve Liza.app: también van dentro, antes de firmar.

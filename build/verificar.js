@@ -3,6 +3,9 @@
 // Uso: node build/verificar.js carpeta-del-paquete
 // Comprueba que estén las licencias, que la versión sea la de package.json y que no haya nada de personal/.
 const path = require('node:path'), fs = require('node:fs'), assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
+// SHA-256 de https://www.gnu.org/licenses/agpl-3.0.txt, con saltos de línea de Unix.
+const AGPL = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0';
 (async () => {
   const asar = await import('@electron/asar');
   const dir = path.resolve(process.argv[2]);
@@ -18,10 +21,13 @@ const path = require('node:path'), fs = require('node:fs'), assert = require('no
 
   const root = path.join(__dirname, '..');
   const same = { 'LICENSE': 'LICENSE', 'CREDITOS.md': 'CREDITOS.md', 'LICENSE.chess.js.txt': 'node_modules/chess.js/LICENSE' };
+  const agpl = 'LICENSE.AGPL-3.0.txt';
   const marks = { 'LICENSE.electron.txt': 'Electron contributors', 'LICENSES.chromium.html': 'The Chromium Authors' };
   for (const base of files.includes('Liza.app') ? ['', 'Liza.app/Contents/Resources/licencias'] : ['']) {
     const read = name => fs.readFileSync(path.join(dir, base, name));
     for (const [name, source] of Object.entries(same)) assert.ok(read(name).equals(fs.readFileSync(path.join(root, source))), `${base}/${name} no coincide con el original`);
+    const text = read(agpl).toString('utf8').replaceAll('\r\n', '\n');
+    assert.equal(createHash('sha256').update(text).digest('hex'), AGPL, `${base}/${agpl} no es el texto oficial`);
     for (const [name, mark] of Object.entries(marks)) assert.ok(read(name).includes(mark), `${base}/${name} no es la licencia esperada`);
   }
   const { version } = JSON.parse(asar.extractFile(archive, 'package.json'));
