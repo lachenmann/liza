@@ -73,6 +73,9 @@ td:first-child,th:first-child{padding-left:4px}
 .lives.one .live{display:grid;grid-template-columns:minmax(260px,430px) minmax(0,1fr);gap:0 22px;grid-template-areas:"b x" "m x" "w x";grid-template-rows:auto auto auto}
 .lives.one .pl.b{grid-area:b}.lives.one .bd{grid-area:m}.lives.one .pl.w{grid-area:w}.lives.one .ex{grid-area:x;display:block;padding-top:36px}
 .ex{display:none}
+/* La apertura se afina en vivo: su espacio es fijo para que nada se mueva. */
+.tt{min-height:37px;margin-bottom:8px}
+.op{height:19px;padding-left:31px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lives.one .op,.mini .op{display:none}
 .pl{display:flex;align-items:center;gap:8px;padding:6px 0;min-width:0}
 .pl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .pl .inf{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl .pt{font-size:15px;font-weight:650;color:var(--ink);margin-left:4px}
@@ -103,7 +106,7 @@ details summary{cursor:pointer;color:var(--soft);padding:14px 0}
 .viewer .side{display:flex;flex-direction:column;gap:14px;min-width:0}
 /* Tamaño elegido con el tirador; nunca más de lo que cabe en la ventana (ver resize.js).
    --top es dónde empieza el tablero; lo demás, las filas de nombres y, en el visor, los botones. */
-.sz-vivo .lives:not(.one){grid-template-columns:repeat(auto-fill,min(var(--sz-vivo),100%,calc(100vh - var(--top,120px) - 48px)))}
+.sz-vivo .lives:not(.one){grid-template-columns:repeat(auto-fill,min(var(--sz-vivo),100%,calc(100vh - var(--top,120px) - 67px)))}
 .sz-vivo .lives.one .live{grid-template-columns:min(var(--sz-vivo),calc(100% - 262px),calc(100vh - var(--top,120px) - 48px)) minmax(0,1fr)}
 .sz-visor .viewer{grid-template-columns:min(var(--sz-visor),calc(100% - 306px),calc(100vh - var(--top,120px) - 80px)) minmax(280px,1fr)}
 .grip{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;opacity:0;transition:opacity .12s;border-radius:4px 0;

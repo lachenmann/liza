@@ -3,6 +3,7 @@
 // El árbitro: juega una partida completa entre dos motores.
 const { Chess, DEFAULT_POSITION } = require('chess.js');
 const { Engine } = require('./engine');
+const { nameOf } = require('./names');
 
 const MATE = 100000;
 const uciToMove = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
@@ -59,15 +60,20 @@ async function playGame({ white, black, fen, opening = [], tc, adj, margin = 100
   const start = fen || DEFAULT_POSITION;
   const c = new Chess(start);
   const moves = [];
+  // Última posición con nombre. Se busca entre jugada y jugada, cuando no corre el reloj de nadie.
+  let known = null;
+  const look = fen => { const name = nameOf(fen); if (name) known = { name, ply: moves.length }; };
+  look(c.fen());
   for (const u of opening) {
     const m = c.move(uciToMove(u));
     moves.push({ u, san: m.san, book: 1 });
+    look(c.fen());
   }
   const eng = { w: new Engine(white), b: new Engine(black) };
   const clock = { w: tc.base || 0, b: tc.base || 0 };
   const abort = () => { eng.w.quit(); eng.b.quit(); };
   signal?.addEventListener('abort', abort, { once: true });
-  const live = { fen: c.fen(), last: moves.at(-1)?.u, turn: c.turn(), clock, info: { w: null, b: null }, san: moves.map(m => m.san), check: c.inCheck(), start };
+  const live = { fen: c.fen(), last: moves.at(-1)?.u, turn: c.turn(), clock, info: { w: null, b: null }, san: moves.map(m => m.san), check: c.inCheck(), start, known };
   let end = null;
   try {
     // Se espera a los dos para no dejar un proceso huérfano si uno falla.
@@ -132,7 +138,9 @@ async function playGame({ white, black, fen, opening = [], tc, adj, margin = 100
       moves.push(rec);
       live.info[side] = r.info ? { ...whitePov(r.info, side), nps: r.info.nps, pv: pvToSan(now, r.info.pv) } : null;
       if (r.info) live.by = side;
-      Object.assign(live, { fen: c.fen(), last: m.lan, turn: c.turn(), turnAt: Date.now(), san: moves.map(x => x.san), check: c.inCheck() });
+      const fen = c.fen();
+      look(fen);
+      Object.assign(live, { known, fen, last: m.lan, turn: c.turn(), turnAt: Date.now(), san: moves.map(x => x.san), check: c.inCheck() });
       onUpdate(live, true);
       end = boardEnd(c) || adjudicate(moves, c.moveNumber(), adj);
     }
@@ -140,7 +148,7 @@ async function playGame({ white, black, fen, opening = [], tc, adj, margin = 100
     signal?.removeEventListener('abort', abort);
     abort();
   }
-  return { result: end[0], reason: end[1], moves, fen: c.fen() };
+  return { result: end[0], reason: end[1], moves, fen: c.fen(), known };
 }
 
 module.exports = { playGame, pvToSan, whitePov, uciToMove, boardEnd, adjudicate, MATE };

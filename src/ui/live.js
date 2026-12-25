@@ -11,9 +11,9 @@ function moveText(sans, startFen) {
 }
 function liveCard() {
   const P = side => { const o = { name: h('b'), info: h('span.inf.small.soft'), ck: h('span.ck') }; o.el = h(`div.pl.${side}`, {}, h('i.sq'), o.name, o.info, o.ck); return o; };
-  const w = P('w'), b = P('b'), board = new Board(), bd = h('div.bd', {}, board.el), pvb = h('div.pv'), pvw = h('div.pv'), mv = h('div.lm.small'), title = h('div.small.soft', { style: 'margin-bottom:12px' });
+  const w = P('w'), b = P('b'), board = new Board(), bd = h('div.bd', {}, board.el), pvb = h('div.pv'), pvw = h('div.pv'), mv = h('div.lm.small'), title = h('div.small.soft.tt'), op = h('div.op.small.soft');
   b.ck.before(h('span.snd', { title: 'Suena este tablero' }, '♪'));
-  const el = h('div.live', {}, b.el, bd, w.el, h('div.ex', {}, title, pvb, pvw, mv));
+  const el = h('div.live', {}, b.el, bd, w.el, op, h('div.ex', {}, title, pvb, pvw, mv));
   let st = null, shown = '', count = 0;
   // Resultado en las filas de los nombres, para no tapar la posición final.
   const finish = s => {
@@ -34,6 +34,7 @@ function liveCard() {
         mv.textContent = moveText(s.san, s.start); mv.scrollTop = 1e9;
       }
       title.textContent = [`Ronda ${s.round}`, s.opening].filter(Boolean).join(' · ');
+      op.textContent = op.title = s.opening || '';
       for (const [side, p, nm, pv] of [['w', w, s.white, pvw], ['b', b, s.black, pvb]]) {
         const i = s.info[side];
         p.name.textContent = nm; p.name.title = nm;

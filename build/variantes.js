@@ -5,8 +5,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const { Chess } = require('chess.js');
 const { keyOf } = require('../src/core/themes');
+const { COMMIT, rows } = require('./fuente');
 
-const COMMIT = '48a8c0e733facfdc9a3723fe882e51ec28014074';
 // Temas que en la fuente quedan cortos, completados a mano con variantes conocidas.
 const EXTRA = `
 B22 e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6 Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7
@@ -40,15 +40,7 @@ B39 e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 c4 Bg7 Be3 Nf6 Nc3 Ng4 Qxg4 Nxd4 Qd1 e5
 `.trim().split('\n').map(l => { const [eco, ...sans] = l.split(' '); return { eco, sans }; });
 
 (async () => {
-  const all = [];
-  for (const f of 'abcde') {
-    const r = await fetch(`https://raw.githubusercontent.com/lichess-org/chess-openings/${COMMIT}/${f}.tsv`);
-    if (!r.ok) throw new Error(`${f}.tsv: ${r.status}`);
-    for (const l of (await r.text()).trim().split('\n').slice(1)) {
-      const [eco, , pgn] = l.trim().split('\t');
-      all.push({ eco, sans: pgn.replace(/\d+\.+\s*/g, '').split(/\s+/) });
-    }
-  }
+  const all = (await rows()).map(({ eco, sans }) => ({ eco, sans }));
   const total = all.length;
   all.push(...EXTRA);
   for (const l of all) {

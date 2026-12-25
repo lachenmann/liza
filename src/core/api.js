@@ -12,6 +12,7 @@ const { uciToMove } = require('./game');
 const openings = require('./openings');
 const themes = require('./themes');
 const { toPgn } = require('./pgn');
+const names = require('./names');
 
 const int = (v, lo, hi, what) => {
   const n = Math.round(Number(v));
@@ -28,6 +29,7 @@ function cleanTc(tc) {
 }
 
 function createApi(file, emit) {
+  names.load(); // ahora, y no en medio de una partida
   const db = new DB(file);
   const runner = new Runner(db);
   const analyzer = new Analyzer(emit);
@@ -132,7 +134,11 @@ function createApi(file, emit) {
       if (!g) return null;
       const c = new Chess(g.fen || DEFAULT_POSITION);
       const start = { fen: c.fen(), n: c.moveNumber(), turn: c.turn(), check: c.inCheck() };
-      const moves = (g.moves || []).map(m => { c.move(uciToMove(m.u)); return { ...m, fen: c.fen(), check: c.inCheck() }; });
+      let known = names.nameOf(start.fen);
+      start.opening = known;
+      const moves = (g.moves || []).map(m => { c.move(uciToMove(m.u)); const fen = c.fen(); known = names.nameOf(fen) || known; return { ...m, fen, check: c.inCheck(), opening: known }; });
+      // Si el nombre guardado es el reconocido, se muestra el de cada momento; si es propio, siempre ese.
+      if (g.opening_name && g.opening_name !== known) for (const m of [start, ...moves]) m.opening = g.opening_name;
       return { ...g, start, moves };
     },
     deleteGame: id => db.deleteGame(id),

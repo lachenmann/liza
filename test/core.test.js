@@ -9,6 +9,8 @@ const { schedule, rounds, standings } = require('../src/core/schedule');
 const op = require('../src/core/openings');
 const themes = require('../src/core/themes');
 const { createApi } = require('../src/core/api');
+const names = require('../src/core/names');
+const { toPgn } = require('../src/core/pgn');
 const { place, heightFor } = require('../src/core/placement');
 const { Chess } = require('chess.js');
 
@@ -71,6 +73,104 @@ test('archivos PGN y EPD', () => {
   assert.deepEqual(op.load({ source: 'file', file: path.join(d, 'a.pgn'), plies: 3 }, 9), [{ name: 'B20', fen: null, moves: ['e2e4', 'c7c5', 'b1c3'] }]);
   fs.writeFileSync(path.join(d, 'a.epd'), 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - id "uno";\nbasura\n');
   assert.equal(op.load({ source: 'file', file: path.join(d, 'a.epd') }, 9).length, 1);
+});
+
+// Última posición conocida según chess.js, jugada por jugada: la referencia para el recorrido rápido.
+const slow = (moves, fen) => {
+  const c = fen ? new Chess(fen) : new Chess();
+  let name = names.nameOf(c.fen()), known = name ? { name, ply: 0 } : null;
+  moves.forEach((u, i) => { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); if ((name = names.nameOf(c.fen()))) known = { name, ply: i + 1 }; });
+  return known;
+};
+const uci = (line, fen) => op.playSans(line.split(' '), { fen }).moves;
+const called = (line, fen) => { const m = uci(line, fen), k = names.recognize(m, fen); assert.equal(m.length, line.split(' ').length, line); assert.deepEqual(k, slow(m, fen), line); return k?.name; };
+
+test('apertura: por posición, con transposiciones, enroques y FEN', () => {
+  const najdorf = 'Siciliana, Najdorf, ataque inglés (B90)';
+  assert.equal(called('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3'), najdorf);
+  // Otro orden, misma posición
+  assert.equal(called('Nf3 c5 e4 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3'), najdorf);
+  assert.equal(called('d4 e6 e4 d5'), called('e4 e6 d4 d5'));
+  assert.equal(called('Nf3 d5 d4 Nf6 c4 e6 Nc3'), called('d4 d5 c4 e6 Nc3 Nf6 Nf3'));
+  // Sale de la teoría: queda la última conocida
+  assert.equal(called('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 h5 a3 a5 Rb1 Ra6'), najdorf);
+  // Enroques: cuentan, y perder el derecho a enrocar deja otra posición
+  assert.match(called('e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7'), /^Española, .*cerrada/);
+  assert.equal(called('e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8'), "Española, defensa berlinesa, l'Hermet, Muro de Berlín (C67)");
+  assert.equal(names.nameOf('rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b KQkq - 0 2'), 'Gambito de rey (C30)');
+  assert.equal(names.nameOf('rnbqkbnr/pppp1ppp/8/4p3/4PP2/8/PPPP2PP/RNBQKBNR b kq - 0 2'), undefined);
+  // Desde un FEN: conocido, por conocer y sin nombre
+  const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
+  assert.match(names.recognize([], e4).name, /B00/);
+  assert.equal(called('c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3', e4), najdorf);
+  assert.equal(called('Kd2 Kd7', '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'), undefined);
+  assert.equal(names.recognize([]), null);
+});
+
+test('apertura: el recorrido rápido coincide con chess.js', () => {
+  let seed = 7;
+  const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+  const fens = [undefined, undefined, 'r3k2r/pppqpppp/2n5/8/8/2N5/PPPQPPPP/R3K2R w KQkq - 0 1', 'rnbqkbnr/ppp1pppp/8/8/3pP3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 3', 'rnbq1bnr/pPppkppp/8/8/8/8/PPPPPpPP/RNBQK1NR w KQ - 0 1'];
+  for (let i = 0; i < 40; i++) {
+    const fen = fens[i % fens.length], c = fen ? new Chess(fen) : new Chess(), moves = [];
+    while (moves.length < 60 && !c.isGameOver()) { const m = c.moves(); moves.push(c.move(m[rnd(m.length)]).lan); }
+    assert.deepEqual(names.recognize(moves, fen), slow(moves, fen), moves.join(' '));
+  }
+  for (const o of op.BUILTIN) assert.ok(called(o.sans.join(' ')), o.name);
+  // Las líneas de los temas también, con todas sus transposiciones
+  for (const l of themes.linesOf(themes.parse('d4').key).filter((_, i) => i % 12 === 0)) assert.deepEqual(names.recognize(l.moves), slow(l.moves), l.moves.join(' '));
+});
+
+test('apertura: nunca reemplaza un nombre propio', () => {
+  const k = { name: 'Siciliana, Najdorf (B90)', ply: 10 };
+  assert.equal(names.pick('', 'none', 0, k), k.name);
+  assert.equal(names.pick('', 'file', 8, k), k.name);
+  assert.equal(names.pick(null, 'none', 0, null), '');
+  assert.equal(names.pick('Mi línea', 'file', 4, k), 'Mi línea');
+  assert.equal(names.pick('B20', 'file', 4, k), 'B20');
+  assert.equal(names.pick('Siciliana, Najdorf', 'builtin', 10, k), 'Siciliana, Najdorf');
+  assert.equal(names.pick('Siciliana (B96)', 'theme', 10, k), 'Siciliana (B96)');
+  // Tema desde su posición base: se afina, salvo que lo reconocido sea anterior a esa posición
+  assert.equal(names.pick('Siciliana', 'theme', 2, k), k.name);
+  assert.equal(names.pick('1. e4 c5 2. a3', 'theme', 11, k), '1. e4 c5 2. a3');
+  // Etiquetas del PGN
+  const tags = name => toPgn({ opening_name: name, moves: [] }).split('\n').filter(l => /^\[(ECO|Opening)/.test(l));
+  assert.deepEqual(tags(k.name), ['[ECO "B90"]', '[Opening "Siciliana, Najdorf"]']);
+  assert.deepEqual(tags('B20 Sicilian Defense'), ['[ECO "B20"]', '[Opening "Sicilian Defense"]']);
+  assert.deepEqual(tags('B20'), ['[ECO "B20"]']);
+  assert.deepEqual(tags('Mi línea'), ['[Opening "Mi línea"]']);
+  assert.deepEqual(tags(''), []);
+});
+
+test('apertura: en vivo se afina, se guarda y se busca', async () => {
+  const d = tmp(), ev = [], L = createApi(path.join(d, 'a.db'), e => ev.push(structuredClone(e)));
+  fs.writeFileSync(path.join(d, 'a.pgn'), '[Event "x"]\n[Opening "?"]\n\n1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 *\n\n[Event "y"]\n[Opening "Mi línea"]\n\n1. e4 c5 2. Nf3 d6 *\n');
+  const ids = [];
+  for (const m of ['drawish', 'drawish']) ids.push((await L.api.addEngine(fake(m))).id);
+  const play = async openings => {
+    const t = L.api.createTournament({ name: 'P', engines: ids, format: 'roundrobin', gamesPerPair: 4, tc: { type: 'depth', n: 1 }, concurrency: 2, openings, adj: { draw: true, drawFrom: 6, drawMoves: 1 } });
+    L.api.startTournament(t);
+    await L.runner.finished;
+    return L.api.tournament(t).games.map(g => L.api.game(g.id));
+  };
+  const file = await play({ source: 'file', file: path.join(d, 'a.pgn'), plies: 16 });
+  assert.deepEqual(file.map(g => /^Siciliana, Najdorf.*\(B9\d\)$/.test(g.opening_name) ? 'reconocida' : g.opening_name), ['reconocida', 'reconocida', 'Mi línea', 'Mi línea']);
+  assert.ok(file[2].moves.every(m => m.opening === 'Mi línea'));
+  assert.equal(file[0].moves[1].opening, 'Siciliana (B20)');
+  assert.equal(file[0].moves.at(-1).opening, file[0].opening_name);
+  const none = await play({ source: 'none' });
+  for (const g of none) {
+    assert.equal(g.opening_name, slow(g.moves.map(m => m.u)).name);
+    const live = ev.filter(e => e.type === 'live' && e.game.id === g.id).map(e => e.game);
+    assert.equal(live[0].opening, ''); // posición inicial
+    assert.equal(live.at(-1).opening, g.opening_name);
+    for (const s of live) if (s.san.length) assert.equal(s.opening, g.moves[s.san.length - 1].opening || '');
+  }
+  assert.ok(L.api.games({ text: 'NAJDORF siciliana' }).total >= 2);
+  assert.ok(L.api.games({ text: 'b9' }).total >= 2);
+  assert.equal(L.api.games({ text: 'mi linea' }).total, 2); // sin tilde
+  assert.equal(L.api.games({ text: 'mi_linea' }).total, 0);
+  await L.close();
 });
 
 test('calendario: todos contra todos, colores equilibrados', () => {

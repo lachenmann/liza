@@ -3,6 +3,7 @@
 // Dirige un torneo: toma partidas pendientes y juega varias a la vez.
 const { EventEmitter } = require('node:events');
 const { playGame } = require('./game');
+const { pick } = require('./names');
 
 class Runner extends EventEmitter {
   constructor(db) { super(); this.db = db; this.tid = null; this.live = new Map(); }
@@ -31,12 +32,13 @@ class Runner extends EventEmitter {
       this.db.startGame(g.id);
       this.emit('changed', t.id);
       let r = null;
+      const opening = known => pick(g.opening_name, t.config.openings?.source, g.opening.length, known);
       try {
         r = await playGame({
           white: byId[g.white_id], black: byId[g.black_id], fen: g.fen, opening: g.opening,
           tc: t.config.tc, adj: t.config.adj, margin: t.config.margin, signal: this.ctl.signal,
-          onUpdate: s => {
-            const state = { id: g.id, tid: t.id, slot, white: g.white_name, black: g.black_name, opening: g.opening_name, round: g.round, tcType: t.config.tc.type, ...s };
+          onUpdate: ({ known, ...s }) => {
+            const state = { id: g.id, tid: t.id, slot, white: g.white_name, black: g.black_name, opening: opening(known), round: g.round, tcType: t.config.tc.type, ...s };
             this.live.set(g.id, state);
             this.emit('live', state);
           },
@@ -48,7 +50,7 @@ class Runner extends EventEmitter {
       }
       const last = this.live.get(g.id);
       this.live.delete(g.id);
-      if (r) this.db.finishGame(g.id, r); else this.db.resetGame(g.id);
+      if (r) this.db.finishGame(g.id, { ...r, opening: opening(r.known) }); else this.db.resetGame(g.id);
       if (r && last) this.emit('live', { ...last, result: r.result, reason: r.reason, overAt: Date.now() });
       this.emit('changed', t.id);
     }

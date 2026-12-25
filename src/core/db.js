@@ -20,6 +20,9 @@ CREATE INDEX IF NOT EXISTS games_f ON games(status, finished);
 `;
 
 const J = (o, ...keys) => { if (o) for (const k of keys) if (typeof o[k] === 'string') o[k] = JSON.parse(o[k]); return o; };
+// Para buscar sin fijarse en mayúsculas ni tildes: «dragon» encuentra «Dragón».
+const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 const LITE = 'id,tournament_id,tournament_name,round,white_id,black_id,white_name,black_name,opening_name,status,result,reason,plies,started,finished';
 
 class DB {
@@ -27,6 +30,7 @@ class DB {
     this.db = new DatabaseSync(file);
     this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=3000;');
     this.db.exec(SCHEMA);
+    this.db.function('plain', { deterministic: true }, plain);
     this.db.exec('PRAGMA user_version=1');
     // Si la app se cerró a la fuerza, lo que estaba en juego se vuelve a jugar.
     this.db.exec(`UPDATE games SET status='pending', started=NULL WHERE status='playing';
@@ -74,7 +78,7 @@ class DB {
   startGame(id) { this.run("UPDATE games SET status='playing', started=? WHERE id=?", Date.now(), id); }
   resetGame(id) { this.run("UPDATE games SET status='pending', started=NULL WHERE id=?", id); }
   finishGame(id, r) {
-    this.run("UPDATE games SET status='done',result=?,reason=?,moves=?,plies=?,finished=? WHERE id=?", r.result, r.reason, JSON.stringify(r.moves), r.moves.length, Date.now(), id);
+    this.run("UPDATE games SET status='done',result=?,reason=?,moves=?,plies=?,finished=?,opening_name=? WHERE id=?", r.result, r.reason, JSON.stringify(r.moves), r.moves.length, Date.now(), r.opening, id);
   }
   game(id) { return J(this.get('SELECT * FROM games WHERE id=?', id), 'opening', 'moves', 'tc', 'analysis'); }
   deleteGame(id) { this.run("DELETE FROM games WHERE id=? AND status='done'", id); }
@@ -83,8 +87,8 @@ class DB {
   _where({ text, result, tournament } = {}) {
     const w = ["status='done'"], a = [];
     for (const t of (text || '').trim().split(/\s+/).filter(Boolean)) {
-      w.push("(white_name||' '||black_name||' '||COALESCE(opening_name,'')||' '||COALESCE(tournament_name,'')||' '||COALESCE(reason,'')) LIKE ? ESCAPE '\\'");
-      a.push(`%${t.replace(/[\\%_]/g, '\\$&')}%`);
+      w.push("instr(plain(white_name||' '||black_name||' '||COALESCE(opening_name,'')||' '||COALESCE(tournament_name,'')||' '||COALESCE(reason,'')), ?)>0");
+      a.push(plain(t));
     }
     if (result) { w.push('result=?'); a.push(result); }
     if (tournament) { w.push('tournament_id=?'); a.push(tournament); }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Alevi Peña
 const { Chess, DEFAULT_POSITION } = require('chess.js');
+const { split } = require('./names');
 
 // Muchos lectores de PGN no aceptan comillas escapadas; se cambian por simples.
 const esc = s => String(s ?? '?').replace(/\\/g, '/').replace(/"/g, "'").replace(/\s+/g, ' ');
@@ -22,7 +23,9 @@ function toPgn(g) {
     ['Round', g.round ?? '?'], ['White', g.white_name], ['Black', g.black_name], ['Result', g.result || '*'],
     ['TimeControl', tcTag(g.tc)],
   ];
-  if (g.opening_name) tags.push(['Opening', g.opening_name]);
+  const { eco, name } = split(g.opening_name);
+  if (eco) tags.push(['ECO', eco]);
+  if (name) tags.push(['Opening', name]);
   if (g.reason) tags.push(['Termination', g.reason]);
   if (g.fen && g.fen !== DEFAULT_POSITION) tags.push(['SetUp', '1'], ['FEN', g.fen]);
   const c = new Chess(g.fen || DEFAULT_POSITION);

@@ -86,7 +86,7 @@ function parsePgnGame(text, plies) {
   if (fen && !validateFen(fen).ok) return null;
   const r = playSans(sans, { fen, max: plies });
   if (r.bad || r.over || (!r.moves.length && !fen)) return null;
-  const name = [tag('ECO'), tag('Opening'), tag('Variation')].filter(Boolean).join(' ');
+  const name = [tag('ECO'), tag('Opening'), tag('Variation')].filter(t => t && t !== '?').join(' '); // «?» es «sin dato»
   return { name, fen, moves: r.moves };
 }
 

@@ -281,7 +281,7 @@ VIEWS.game = async (el, { id, back }, alive) => {
   if (!g) return go('games');
   if (!engines.some(e => e.id === aEngine)) aEngine = engines[0]?.id;
   let ply = g.moves.length, flip = false, live = false, busy = false;
-  const board = new Board(), bd = board.el, mv = h('div.mv'), gr = h('div'), lines = h('div.lines.small'), info = h('div.small.soft', { style: 'padding:8px 0;min-height:36px' }), mark = {}, moveBtns = [];
+  const board = new Board(), bd = board.el, mv = h('div.mv'), gr = h('div'), lines = h('div.lines.small'), info = h('div.small.soft', { style: 'padding:8px 0;min-height:36px' }), name = h('div.small.soft'), mark = {}, moveBtns = [];
   addGrip(bd, 'visor');
   const fenAt = p => p ? g.moves[p - 1].fen : g.start.fen;
   const top = h('div.pl'), bottom = h('div.pl');
@@ -340,8 +340,9 @@ VIEWS.game = async (el, { id, back }, alive) => {
     moveBtns.forEach((b, i) => b.classList.toggle('on', i === ply - 1));
     const b = moveBtns[ply - 1]; if (b && mv.isConnected) { const r = b.offsetTop - mv.offsetTop; if (r < mv.scrollTop || r > mv.scrollTop + mv.clientHeight - 30) mv.scrollTop = r - mv.clientHeight / 2; } else mv.scrollTop = 0;
     $('#cur', gr)?.setAttribute('d', `M${ply / Math.max(1, g.moves.length) * 600} 0V92`);
+    name.textContent = (m || g.start).opening || (ply === g.moves.length && g.opening_name) || '–'; name.title = 'Apertura, según la última posición conocida';
     const best = mark[ply - 1] && g.analysis.evals[ply - 1].best;
-    info.textContent = ply === g.moves.length ? `${res(g.result)} · ${g.reason}` : best && best !== m.san ? `Mejor era ${san(best)}` : m?.book ? g.opening_name || 'Apertura' : '';
+    info.textContent = ply === g.moves.length ? `${res(g.result)} · ${g.reason}` : best && best !== m.san ? `Mejor era ${san(best)}` : m?.book ? 'Jugada de la apertura' : '';
     for (const [box, s] of [[top, flip ? 'w' : 'b'], [bottom, flip ? 'b' : 'w']]) {
       let c = null; for (let i = ply - 1; i >= 0; i--) if ((fenAt(i).split(' ')[1] === s) && g.moves[i].clk != null) { c = g.moves[i].clk; break; }
       box.className = 'pl ' + s; box.replaceChildren(h('i.sq'), h('b', {}, s === 'w' ? g.white_name : g.black_name), c != null ? h('span.ck', {}, clockText(c)) : '');
@@ -363,7 +364,7 @@ VIEWS.game = async (el, { id, back }, alive) => {
     btn('Copiar PGN', async () => { await call('copy', await call('pgn', id)); toast('PGN copiado.', 1500); }), btn('Copiar FEN', async () => { await call('copy', fenAt(ply)); toast('FEN copiado.', 1500); }),
     btn('Eliminar', async () => { if (confirm('¿Eliminar esta partida de la base de datos? No se puede deshacer.')) { await call('deleteGame', id); go(...(back || ['games'])); } }, 'd')),
   h('div.viewer', {}, h('div', {}, top, bd, bottom, h('div.row', {}, nav('⏮', 'Inicio', () => show(0)), nav('◀', 'Anterior', () => show(ply - 1)), nav('▶', 'Siguiente', () => show(ply + 1)), nav('⏭', 'Final', () => show(g.moves.length)), btn('Girar', () => { flip = !flip; show(ply); })), info),
-    h('div.side', {}, gr, mv, h('div.row', {}, h('select', { 'aria-label': 'Motor de análisis', style: 'max-width:190px', onchange: e => { aEngine = +e.target.value; if (live) show(ply); } }, engines.map(e => h('option', { value: String(e.id), selected: e.id === aEngine }, e.name))), liveBtn, full, num(aMs, v => { aMs = v; }, { style: 'width:66px', 'aria-label': 'Segundos por posición' }), h('span.small.soft', {}, 's por posición')),
+    h('div.side', {}, gr, name, mv, h('div.row', {}, h('select', { 'aria-label': 'Motor de análisis', style: 'max-width:190px', onchange: e => { aEngine = +e.target.value; if (live) show(ply); } }, engines.map(e => h('option', { value: String(e.id), selected: e.id === aEngine }, e.name))), liveBtn, full, num(aMs, v => { aMs = v; }, { style: 'width:66px', 'aria-label': 'Segundos por posición' }), h('span.small.soft', {}, 's por posición')),
       sys.running && h('div.small.soft', {}, 'Hay un torneo en marcha: analizar ahora le quita procesador a los motores que juegan.'), lines)));
   trackTop($('.head', el), $('.viewer', el));
   drawMoves(); drawGraph(); show(ply);

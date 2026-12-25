@@ -20,12 +20,12 @@ Material de terceros incluido:
 | Fuente | [`lichess-org/lila`](https://github.com/lichess-org/lila), `public/sound/sfx/{Move,Capture,Check,GenericNotify}.mp3`, commit `f3f61203e7843c2c7ede71f48a130f0caa808b3c`. Sin modificar. |
 | Licencia | GNU AGPL, versión 3 o posterior, según `COPYING.md` de lila. La sección 13 de la GPL-3.0 permite combinarlos con Liza; estos cuatro archivos siguen bajo la AGPL. Texto íntegro en [`LICENSE.AGPL-3.0.txt`](LICENSE.AGPL-3.0.txt), copiado sin cambios de [gnu.org](https://www.gnu.org/licenses/agpl-3.0.txt). |
 
-## Variantes de apertura (`src/core/variantes.tsv`)
+## Aperturas (`src/core/variantes.tsv` y `src/core/nombres.tsv`)
 
 | | |
 |---|---|
 | Autor | Colaboradores de [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings) |
-| Fuente | `a.tsv` … `e.tsv`, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`. `build/variantes.js` les quita los nombres y las líneas que son comienzo de otra, y agrega las que Liza suma a Alapín y Maróczy. |
+| Fuente | `a.tsv` … `e.tsv`, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`. `build/variantes.js` les quita los nombres y las líneas que son comienzo de otra, y agrega las que Liza suma a Alapín y Maróczy. `build/nombres.js` guarda la posición, el código ECO y el nombre, traducido al español por `build/traducir.js`. |
 | Licencia | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.es), dominio público, según el `README.md` y el `COPYING.txt` de ese repositorio. |
 
 ## Dependencias
