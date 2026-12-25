@@ -94,6 +94,8 @@ form{max-width:780px}
 .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;padding-top:6px}
 .pick label,.ckb{display:flex;align-items:center;cursor:pointer;padding:3px 0;min-width:0}
+.tema{display:grid;gap:10px;flex:1;min-width:0;justify-items:start}.tema>.row{width:100%}.tema input[type=search]{width:240px}
+.themes{width:100%;max-height:176px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px 10px;align-content:start}.themes .n{margin-left:auto;padding-left:8px}
 .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 details summary{cursor:pointer;color:var(--soft);padding:14px 0}
 .foot{position:sticky;bottom:-40px;background:var(--bg);display:flex;gap:14px;align-items:center;padding:16px 0}

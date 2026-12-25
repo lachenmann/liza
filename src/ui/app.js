@@ -60,6 +60,44 @@ function seg(options, value, onchange) {
   draw();
   return box;
 }
+const plain = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-,]/g, ' ');
+// Temas de apertura: buscador, tema propio y modo. `need` dice cuántas parejas hay y cuántas variantes juega cada una.
+function themePicker(op, need, ready) {
+  let all = [], turn = 0;
+  const list = h('div.pick.themes'), chosen = h('div.row'), info = h('div.small.soft', { role: 'status' });
+  const noSubmit = f => e => { if (e.key === 'Enter') { e.preventDefault(); f?.(); } };
+  const has = t => op.themes.some(x => x.moves === t.moves);
+  const toggle = t => { op.themes = has(t) ? op.themes.filter(x => x.moves !== t.moves) : [...op.themes, { name: t.name, moves: t.moves }]; drawList(); draw(); };
+  const find = h('input', { type: 'search', placeholder: 'Buscar tema: Najdorf, Francesa…', 'aria-label': 'Buscar tema', oninput: () => drawList(), onkeydown: noSubmit() });
+  const own = h('input.grow', { placeholder: 'o escribe sus jugadas: 1. e4 c5 2. c3', 'aria-label': 'Jugadas del tema propio', onkeydown: noSubmit(() => add()) });
+  const add = async () => {
+    const t = await call('ownTheme', own.value);
+    own.value = '';
+    if (!has(t)) toggle(all.find(x => x.moves === t.moves) || t);
+  };
+  const drawList = () => {
+    const q = plain(find.value).split(/\s+/).filter(Boolean);
+    const hits = all.filter(t => q.every(w => plain(`${t.name} ${t.alias}`).includes(w)));
+    list.replaceChildren(...hits.map(t => h('label', { title: `${t.name}: ${t.lines} ${t.lines === 1 ? 'variante' : 'variantes'}` }, h('input', { type: 'checkbox', checked: has(t), onchange: () => toggle(t) }), h('span', {}, t.name), h('span.small.soft.n', {}, nf(t.lines)))));
+    if (!hits.length && all.length) list.append(h('span.small.soft', {}, 'Ningún tema coincide. Puedes escribir sus jugadas.'));
+  };
+  const draw = async () => {
+    const mine = ++turn;
+    chosen.replaceChildren(...op.themes.map(t => btn(`${t.name} ×`, () => toggle(t), 'small', { 'aria-label': `Quitar ${t.name}` })));
+    if (!op.themes.length) { info.textContent = 'Elige uno o varios temas.'; return; }
+    const { n, none } = await call('themeCount', { themes: op.themes, mode: op.mode });
+    if (mine !== turn) return;
+    if (op.mode === 'base') { info.textContent = 'Los motores piensan desde la posición del tema. Ojo: las partidas pueden repetirse.'; return; }
+    const { pairs, per } = need(), total = pairs * per;
+    info.replaceChildren(`${nf(n)} ${n === 1 ? 'variante distinta' : 'variantes distintas'}. Cada una se juega con ambos colores.`,
+      ...(total > n ? [h('br'), `Ojo: estas partidas necesitan ${nf(total)}, así que se repetirán${pairs > 1 && per <= n ? ', aunque ninguna pareja jugará dos veces la misma' : ''}.`] : []),
+      ...(none.length ? [h('br'), `Sin variantes conocidas, se ${none.length > 1 ? 'juegan' : 'juega'} desde su posición: ${none.join('; ')}.`] : []));
+  };
+  call('themes').then(t => { all = t; drawList(); });
+  drawList(); draw(); ready(draw);
+  return h('div.tema', {}, h('div.row', {}, find, own, btn('Agregar', add)), list, chosen,
+    seg([['base', 'Desde la posición base'], ['lines', 'Con variantes']], op.mode, v => { op.mode = v; draw(); }), info);
+}
 const num = (v, set, p = {}) => h('input', { type: 'number', value: String(v), min: '0', step: 'any', ...p, oninput: e => set(e.target.value === '' ? NaN : +e.target.value) });
 VIEWS.create = async (el, from) => {
   const [engines, sys, ts] = await Promise.all([call('engines'), call('system'), call('tournaments')]);
@@ -67,7 +105,7 @@ VIEWS.create = async (el, from) => {
   const s = {
     name: `Torneo ${ts.length + 1}`, format: 'roundrobin', engines: new Set(engines.length <= 8 ? has : []), challenger: engines[0]?.id, gamesPerPair: 10,
     tc: 'clock', base: 60, inc: 0.6, ms: 1, depth: 12, nodes: 100000, concurrency: 1, margin: 100,
-    op: { source: 'builtin', random: true, plies: 16, file: null },
+    op: { source: 'builtin', random: true, plies: 16, file: null, themes: [], mode: 'lines' },
     adj: { draw: true, drawFrom: 40, drawMoves: 8, drawCp: 10, resign: true, resignMoves: 4, resignCp: 1000 },
   };
   if (from) {
@@ -78,11 +116,13 @@ VIEWS.create = async (el, from) => {
     s.op.plies ??= 16;
   }
   const sum = h('span.soft.grow'), chall = h('div.row'), tcBox = h('div.row'), opBox = h('div.row'), warn = h('div.small.soft');
+  let drawThemes = null; // solo con «Tema» a la vista
   const refresh = () => {
     const n = s.engines.size, pairs = s.format === 'gauntlet' ? n - 1 : n * (n - 1) / 2, total = Math.max(0, pairs * (s.gamesPerPair || 0));
     let sec = 0;
     if (s.tc === 'clock') sec = 1.7 * (s.base + 60 * s.inc); else if (s.tc === 'movetime') sec = 120 * s.ms;
     sec = sec * total / Math.max(1, s.concurrency);
+    drawThemes?.();
     const dur = sec ? ` · hasta ${sec < 5400 ? `${Math.ceil(sec / 60)} min` : sec < 172800 ? `${nf(sec / 3600, 1)} h` : `${nf(sec / 86400, 1)} días`} aprox.` : '';
     sum.textContent = n < 2 ? 'Elige al menos dos motores' : `${nf(total)} partidas${dur}`;
     const picked = engines.filter(e => s.engines.has(e.id));
@@ -95,11 +135,15 @@ VIEWS.create = async (el, from) => {
     const f = { clock: [num(s.base, v => { s.base = v; refresh(); }), 'segundos +', num(s.inc, v => { s.inc = v; refresh(); }), 'por jugada'], movetime: [num(s.ms, v => { s.ms = v; refresh(); }), 'segundos por jugada'], depth: [num(s.depth, v => { s.depth = v; }), 'de profundidad'], nodes: [num(s.nodes, v => { s.nodes = v; }), 'nodos por jugada'] };
     tcBox.replaceChildren(...f[s.tc]);
   };
-  const drawOp = () => opBox.replaceChildren(...{
+  const drawOp = () => { drawThemes = null; opBox.replaceChildren(...{
+    theme: [themePicker(s.op, () => {
+      const n = s.engines.size, pairs = s.format === 'gauntlet' ? n - 1 : n * (n - 1) / 2, per = Math.ceil((s.gamesPerPair || 0) / 2);
+      return { pairs: Math.max(0, pairs), per };
+    }, f => { drawThemes = f; })],
     builtin: [h('span.small.soft', {}, `${sys.openings} aperturas clásicas, de 4 a 8 jugadas. Cada una se juega con ambos colores.`)],
     file: [btn(s.op.file ? 'Cambiar archivo…' : 'Elegir PGN o EPD…', async () => { const f = await call('pickOpenings'); if (f) { s.op.file = f; drawOp(); } }), s.op.file && h('span.small.soft', { title: s.op.file }, s.op.file.split(/[\\/]/).pop()), h('span.small.soft', {}, 'medias jugadas:'), num(s.op.plies, v => { s.op.plies = v; }, { style: 'width:64px' })],
     none: [h('span.small.soft', {}, 'Desde la posición inicial. Los motores tienden a repetir la misma partida.')],
-  }[s.op.source].filter(Boolean));
+  }[s.op.source].filter(Boolean)); };
   const chk = (label, val, set) => h('label.ckb', {}, h('input', { type: 'checkbox', checked: val, onchange: e => set(e.target.checked) }), h('span', {}, label));
   const F = (label, ...kids) => h('div.f', {}, h('div.lb', {}, label), h('div', {}, ...kids));
   const G = () => h('div', { style: 'height:8px' });
@@ -118,7 +162,7 @@ VIEWS.create = async (el, from) => {
     F('Formato', h('div.row', {}, seg([['roundrobin', 'Todos contra todos'], ['gauntlet', 'Uno contra el resto']], s.format, v => { s.format = v; refresh(); }), chall), G(),
       h('div.row', {}, num(s.gamesPerPair, v => { s.gamesPerPair = v; refresh(); }, { min: '1', step: '1', 'aria-label': 'Partidas por pareja' }), 'partidas por pareja')),
     F('Ritmo', seg([['clock', 'Reloj'], ['movetime', 'Tiempo fijo'], ['depth', 'Profundidad'], ['nodes', 'Nodos']], s.tc, v => { s.tc = v; drawTc(); refresh(); }), G(), tcBox),
-    F('Aperturas', seg([['builtin', 'Incluidas'], ['file', 'Archivo'], ['none', 'Ninguna']], s.op.source, v => { s.op.source = v; drawOp(); }), G(), opBox),
+    F('Aperturas', seg([['builtin', 'Incluidas'], ['file', 'Archivo'], ['theme', 'Tema'], ['none', 'Ninguna']], s.op.source, v => { s.op.source = v; drawOp(); }), G(), opBox),
     F('Simultáneas', h('div.row', {}, num(s.concurrency, v => { s.concurrency = v; refresh(); }, { min: '1', step: '1', 'aria-label': 'Partidas simultáneas' }), 'partidas a la vez'), G(), warn),
     h('details', {}, h('summary', {}, 'Adjudicación y márgenes'),
       F('Tablas', chk('Adjudicar tablas', s.adj.draw, v => { s.adj.draw = v; }), h('div.row.small', {}, 'desde la jugada', num(s.adj.drawFrom, v => { s.adj.drawFrom = v; }), 'si ambos marcan ±', num(s.adj.drawCp, v => { s.adj.drawCp = v; }), 'centipeones durante', num(s.adj.drawMoves, v => { s.adj.drawMoves = v; }), 'jugadas')),

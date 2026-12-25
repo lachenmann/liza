@@ -3,6 +3,7 @@
 // Aperturas incluidas y lectura de archivos PGN / EPD / FEN.
 const fs = require('node:fs');
 const { Chess, validateFen } = require('chess.js');
+const { openingsFor } = require('./themes');
 
 const BUILTIN = `
 Española, Morphy|e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7
@@ -103,9 +104,10 @@ function shuffle(a) {
   return a;
 }
 
-/** cfg: {source:'builtin'|'file'|'none', file, plies, random}. Devuelve hasta `need` aperturas. */
+/** cfg: {source:'builtin'|'file'|'theme'|'none', file, plies, themes, mode, random}. Devuelve hasta `need` aperturas. */
 function load(cfg, need) {
   if (cfg.source === 'none') return [{ name: '', fen: null, moves: [] }];
+  if (cfg.source === 'theme') return openingsFor(cfg, cfg.random ? shuffle : undefined).slice(0, need);
   if (cfg.source !== 'file') { const b = builtin(); return (cfg.random ? shuffle(b) : b).slice(0, need); }
   if (fs.statSync(cfg.file).size > 200e6) throw new Error('El archivo de aperturas supera los 200 MB.');
   const text = fs.readFileSync(cfg.file, 'utf8').replace(/^\uFEFF/, '');

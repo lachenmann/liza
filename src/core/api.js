@@ -10,6 +10,7 @@ const { probe } = require('./engine');
 const { schedule, standings, pairings, cycles } = require('./schedule');
 const { uciToMove } = require('./game');
 const openings = require('./openings');
+const themes = require('./themes');
 const { toPgn } = require('./pgn');
 
 const int = (v, lo, hi, what) => {
@@ -52,6 +53,11 @@ function createApi(file, emit) {
   const api = {
     system: () => ({ cores: os.cpus().length, openings: openings.BUILTIN.length, running: runner.tid }),
 
+    themes: () => themes.themes(),
+    ownTheme: text => themes.own(text),
+    // Cuántas aperturas distintas dan los temas elegidos, y cuáles no tienen variantes conocidas.
+    themeCount: op => ({ n: themes.openingsFor(op).length, none: op.themes.filter(t => !themes.linesOf(themes.parse(t.moves).key).length).map(t => t.name) }),
+
     engines: () => db.engines(),
     addEngine: async ({ path, args = '' }) => {
       const p = await probe({ path, args });
@@ -93,7 +99,8 @@ function createApi(file, emit) {
         // Copia de los motores tal como están hoy: cambiarlos después no altera este torneo.
         engines: ids.map(i => { const { id, name, path, args, options } = all[i]; return { id, name, path, args, options }; }),
         tc: cleanTc(c.tc), concurrency: int(c.concurrency, 1, 256, 'Partidas simultáneas'), margin: int(c.margin ?? 100, 0, 10000, 'Margen (ms)'),
-        openings: { source: c.openings.source, file: c.openings.file, random: !!c.openings.random, plies: c.openings.source === 'file' ? int(c.openings.plies ?? 16, 1, 60, 'Medias jugadas de apertura') : undefined },
+        openings: { source: c.openings.source, file: c.openings.file, random: !!c.openings.random, plies: c.openings.source === 'file' ? int(c.openings.plies ?? 16, 1, 60, 'Medias jugadas de apertura') : undefined,
+          ...(c.openings.source === 'theme' && { mode: c.openings.mode === 'base' ? 'base' : 'lines', themes: (c.openings.themes || []).map(({ name, moves }) => ({ name, moves })) }) },
         adj: {
           draw: !!c.adj.draw, drawFrom: int(c.adj.drawFrom ?? 40, 1, 500, 'Tablas desde la jugada'), drawMoves: int(c.adj.drawMoves ?? 8, 1, 100, 'Jugadas de tablas'), drawCp: int(c.adj.drawCp ?? 10, 0, 200, 'Umbral de tablas'),
           resign: !!c.adj.resign, resignMoves: int(c.adj.resignMoves ?? 4, 1, 100, 'Jugadas de ventaja'), resignCp: int(c.adj.resignCp ?? 1000, 100, 10000, 'Umbral de ventaja'),

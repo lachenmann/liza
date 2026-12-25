@@ -7,6 +7,7 @@ const { playGame } = require('../src/core/game');
 const { parseOption, parseInfo, splitArgs } = require('../src/core/engine');
 const { schedule, rounds, standings } = require('../src/core/schedule');
 const op = require('../src/core/openings');
+const themes = require('../src/core/themes');
 const { createApi } = require('../src/core/api');
 const { place, heightFor } = require('../src/core/placement');
 const { Chess } = require('chess.js');
@@ -24,6 +25,44 @@ test('lectura de UCI', () => {
 
 test('todas las aperturas incluidas son legales', () => {
   for (const o of op.BUILTIN) assert.equal(op.playSans(o.sans).bad, undefined, o.name);
+});
+
+test('temas: cada línea es legal y pasa por la posición de su tema', () => {
+  const pos = c => c.fen().split(' ').slice(0, 4).join(' ');
+  const seen = new Map(); // línea → posiciones por las que pasa, vueltas a jugar aquí
+  const walk = l => {
+    if (!seen.has(l)) { const c = new Chess(); seen.set(l, l.moves.map((m, i) => { c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); assert.equal(themes.keyOf(c), l.keys[i]); return pos(c); })); assert.ok(!c.isGameOver()); }
+    return seen.get(l);
+  };
+  const names = new Set();
+  for (const t of themes.THEMES) {
+    const c = new Chess();
+    for (const s of t.moves.split(' ')) c.move(s);
+    const ls = themes.linesOf(themes.keyOf(c));
+    assert.ok(ls.length, `${t.name}: sin variantes`);
+    for (const l of ls) assert.ok(walk(l).includes(pos(c)), `${t.name}: ${l.moves.join(' ')}`);
+    const ids = ls.map(l => l.moves.join(' '));
+    assert.ok(!ids.some(a => ids.some(b => b.startsWith(`${a} `))), `${t.name}: una línea es comienzo de otra`);
+    assert.ok(!names.has(t.name)); names.add(t.name);
+  }
+  for (const n of ['Siciliana, Alapín', 'Siciliana, Maróczy']) assert.ok(themes.themes().find(t => t.name === n).lines >= 12, n);
+  // Por otro orden: la Maróczy también llega desde 1. c4 o 1. Cf3
+  assert.equal(themes.own('1. c4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6 5. e4').lines, themes.themes().find(t => t.name === 'Siciliana, Maróczy').lines);
+});
+
+test('temas: modos, tema propio y reparto', () => {
+  const T = n => themes.THEMES.find(t => t.name === n), cfg = (mode, ...ts) => ({ source: 'theme', mode, themes: ts, random: true });
+  assert.deepEqual(op.load(cfg('base', T('Francesa'), T('Caro-Kann')), 9).map(o => o.moves), [['e2e4', 'e7e6'], ['e2e4', 'c7c6']]);
+  // Un tema grande no tapa a uno chico: los primeros se alternan
+  assert.deepEqual(op.load(cfg('lines', T('Francesa'), T('Budapest')), 4).map(o => o.name.split(' (')[0]), ['Francesa', 'Budapest', 'Francesa', 'Budapest']);
+  // Najdorf ya está dentro de Siciliana: no se cuenta dos veces
+  assert.equal(op.load(cfg('lines', T('Siciliana'), T('Siciliana, Najdorf')), 1e6).length, op.load(cfg('lines', T('Siciliana')), 1e6).length);
+  assert.deepEqual(themes.own('1. e4 c5 2. c3'), { name: '1. e4 c5 2. c3', alias: '', moves: 'e4 c5 c3', lines: themes.themes().find(t => t.name === 'Siciliana, Alapín').lines });
+  assert.equal(themes.own('1.e4 e5 2.Cf3 Cc6 3.Ab5').moves, 'e4 e5 Nf3 Nc6 Bb5');
+  assert.deepEqual(op.load(cfg('lines', themes.own('h4 h5 a4')), 5), [{ name: '1. h4 h5 2. a4', fen: null, moves: ['h2h4', 'h7h5', 'a2a4'] }]);
+  assert.throws(() => themes.own('e4 c5 Zz'), /«Zz»/);
+  assert.throws(() => themes.own(' '), /Escribe/);
+  assert.throws(() => op.load(cfg('lines'), 5), /al menos un tema/);
 });
 
 test('archivos PGN y EPD', () => {

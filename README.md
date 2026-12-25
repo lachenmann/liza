@@ -21,6 +21,7 @@ Requiere Node 22.13 o posterior.
 - Todos contra todos, o uno contra el resto. Cada apertura se juega con ambos colores.
 - Reloj con incremento, tiempo fijo, profundidad o nodos; varias partidas a la vez.
 - 48 aperturas incluidas, o las tuyas en PGN o EPD.
+- Torneos temáticos: elige una o varias aperturas (Najdorf, Francesa, Gambito de rey…) o escribe las jugadas de la tuya.
 - Pierde quien agota el tiempo, juega algo ilegal o se cae. Tablas y victorias claras se adjudican (se puede apagar).
 - Pausa y reanudación. Si la app se cierra, las partidas a medias se juegan de nuevo.
 - Mini tablero siempre visible, para seguir el torneo mientras usas otros programas.
@@ -48,6 +49,7 @@ No lo sincronices entre dos equipos con la app abierta.
 | `src/core/schedule.js` | Emparejamientos, clasificación, Elo |
 | `src/core/runner.js` | Marcha del torneo, partidas simultáneas |
 | `src/core/openings.js` | Aperturas incluidas y archivos PGN/EPD |
+| `src/core/themes.js` | Temas y sus variantes (`variantes.tsv`, generado por `build/variantes.js`) |
 | `src/core/analysis.js` | Análisis posterior |
 | `src/core/db.js` | SQLite |
 | `src/core/api.js` | Lo que la interfaz puede pedir |
