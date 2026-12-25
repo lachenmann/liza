@@ -49,7 +49,7 @@ class Runner extends EventEmitter {
       const last = this.live.get(g.id);
       this.live.delete(g.id);
       if (r) this.db.finishGame(g.id, r); else this.db.resetGame(g.id);
-      if (r && last) this.emit('live', { ...last, result: r.result, reason: r.reason });
+      if (r && last) this.emit('live', { ...last, result: r.result, reason: r.reason, overAt: Date.now() });
       this.emit('changed', t.id);
     }
   }

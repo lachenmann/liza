@@ -75,7 +75,9 @@ class LiveSlot {
   end() { this.ended = true; if (!this.until) { this.card.freeze(); this.onEnd(); } }
   _show(s) {
     this.id = s.id; this.card.set(s);
-    if (s.result) { this.until = Date.now() + HOLD; this.timer = setTimeout(() => this._release(), HOLD); }
+    // Se cuenta desde que terminó, no desde que se muestra: así las dos ventanas van a la par.
+    const left = s.result ? s.overAt + HOLD - Date.now() : 0;
+    if (left > 0) { this.until = s.overAt + HOLD; this.timer = setTimeout(() => this._release(), left); }
   }
   _release() {
     clearTimeout(this.timer); this.until = 0;
