@@ -56,14 +56,18 @@ No lo sincronices entre dos equipos con la app abierta.
 
 ## Si algo no abre
 
-- **macOS**: si la descargaste o la empaquetaste desde otro sistema, fírmala en tu Mac antes de moverla a Aplicaciones:
+- **macOS**: cierra Liza si está abierta. Luego, en la Terminal:
 
       mkdir -p /tmp/liza && cd /tmp/liza
       tar -xzf ~/Downloads/Liza-darwin-arm64.tar.gz   # o descomprime el .zip aquí
       cd Liza-darwin-arm64
       xattr -cr Liza.app
-      codesign --force --deep --sign - Liza.app
+      rm -rf /Applications/Liza.app                  # borra la versión anterior
       mv Liza.app /Applications/
+
+  Hay que borrar la anterior: si sigue ahí, `mv` mete la nueva dentro de ella. Tus torneos y partidas no se tocan: están en otra carpeta, `~/Library/Application Support/Liza`.
+
+  El paquete que genera GitHub ya viene firmado (firma local, sin certificado de Apple) y le basta con `xattr -cr`. Si lo empaquetaste desde Windows o Linux, fírmalo después de ese paso: `codesign --force --deep --sign - Liza.app`.
 
   Descomprímela primero en una carpeta temporal: descomprimirla directamente en `/Applications` con `ditto` falla. Los motores descargados pueden necesitar `xattr -c archivo`.
 - **Windows** SmartScreen: «Más información» → «Ejecutar de todas formas».
