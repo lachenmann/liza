@@ -74,7 +74,7 @@ let look = () => ({});
   const exe = path.join(app, { darwin: 'Contents/MacOS/Liza Chess', win32: 'Liza.exe', linux: 'liza' }[P]);
   const installed = () => JSON.parse(asar.extractFile(path.join(app, P === 'darwin' ? 'Contents/Resources/app.asar' : 'resources/app.asar'), 'package.json')).version;
   const leftovers = () => fs.readdirSync(path.dirname(app)).filter(f => f.startsWith('.liza-'));
-  look = () => { const dir = path.join(data, 'actualizacion'); let v; try { v = installed(); } catch (e) { v = e.code || e.message; } return { instalada: v, marcas: fs.existsSync(dir) && fs.readdirSync(dir), junto: leftovers().map(f => [f, ...fs.readdirSync(path.join(path.dirname(app), f))]) }; };
+  look = () => { const dir = path.join(data, 'actualizacion'); let v; try { v = installed(); } catch (e) { v = e.code || e.message; } let args; try { args = JSON.parse(fs.readFileSync(path.join(dir, 'trabajo.json'), 'utf8')).args; } catch {} return { instalada: v, args, marcas: fs.existsSync(dir) && fs.readdirSync(dir), junto: leftovers().map(f => [f, ...fs.readdirSync(path.join(path.dirname(app), f))]) }; };
   const rows = () => { const db = new DatabaseSync(path.join(data, 'liza.db'), { readOnly: true }); try { return JSON.stringify([db.prepare('SELECT * FROM games ORDER BY id').all(), db.prepare('PRAGMA user_version').get()]); } finally { db.close(); } };
   const notice = page => page.run("document.querySelector('#aviso').hidden ? '' : document.querySelector('#aviso').innerText");
   const press = (page, label) => page.run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(label)}).click()`);
@@ -96,7 +96,7 @@ let look = () => ({});
   const update = async (label, done) => {
     const t0 = Date.now(); await press(page, 'Actualizar'); page.close();
     const s = await until(async () => {
-      try { const next = await connect(PORT, 5), s = await next.api('updates'); see({ version: s.version, phase: s.phase, error: s.error, result: s.result }); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; see(`${e.message} ${JSON.stringify(look())}`); }
+      try { const next = await connect(PORT, 5), s = await next.api('updates'); see({ version: s.version, phase: s.phase, error: s.error, result: s.result, ...look() }); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; see(`${e.message} ${JSON.stringify(look())}`); }
     }, label);
     console.log(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return s;
@@ -127,5 +127,6 @@ let look = () => ({});
 })().then(() => process.exit(0), e => {
   console.error(e, `\nPaso a paso:\n${seen.join('\n')}\nAl final: ${JSON.stringify(look())}`);
   for (const f of ['resultado', 'trabajo.json']) try { console.error(f, fs.readFileSync(path.join(data, 'actualizacion', f), 'utf8')); } catch {}
-  process.exit(1);
+  const [cmd, ...list] = P === 'win32' ? ['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='Liza.exe'\" | % { $_.CommandLine }"] : ['ps', '-axwwo', 'pid,ppid,command'];
+  run(cmd, list, { maxBuffer: 1e7 }).then(({ stdout }) => console.error(stdout.split('\n').filter(l => /liza/i.test(l)).map(l => l.slice(0, 400)).join('\n'))).catch(() => {}).finally(() => process.exit(1));
 });
