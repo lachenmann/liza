@@ -15,8 +15,11 @@ if (P === 'win32' && !CI) { console.error('En Windows solo se ejecuta en GitHub 
 const [pack, makensis] = process.argv.slice(2).map(p => path.resolve(p));
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'liza-act-')), data = path.join(work, 'datos'), PORT = 9335;
 const asarOf = P === 'darwin' ? 'Liza Chess.app/Contents/Resources/app.asar' : 'resources/app.asar';
-const until = async (f, what, seconds = 180) => { for (const t = Date.now(); Date.now() - t < seconds * 1000; await wait(500)) { const r = await f(); if (r) return r; } throw new Error(`no ocurrió: ${what}`); };
+const until = async (f, what, seconds = 90) => { for (const t = Date.now(); Date.now() - t < seconds * 1000; await wait(500)) { const r = await f(); if (r) return r; } throw new Error(`no ocurrió: ${what}`); };
 
+// Si falla, cuenta en qué punto quedó.
+const seen = [], see = x => { const l = typeof x === 'string' ? x : JSON.stringify(x); if (seen.at(-1) !== l) seen.push(l); };
+let look = () => ({});
 (async () => {
   const asar = await import('@electron/asar');
   const site = {}, server = http.createServer((req, res) => {
@@ -71,6 +74,7 @@ const until = async (f, what, seconds = 180) => { for (const t = Date.now(); Dat
   const exe = path.join(app, { darwin: 'Contents/MacOS/Liza Chess', win32: 'Liza.exe', linux: 'liza' }[P]);
   const installed = () => JSON.parse(asar.extractFile(path.join(app, P === 'darwin' ? 'Contents/Resources/app.asar' : 'resources/app.asar'), 'package.json')).version;
   const leftovers = () => fs.readdirSync(path.dirname(app)).filter(f => f.startsWith('.liza-'));
+  look = () => { const dir = path.join(data, 'actualizacion'); let v; try { v = installed(); } catch (e) { v = e.code || e.message; } return { instalada: v, marcas: fs.existsSync(dir) && fs.readdirSync(dir), junto: leftovers().map(f => [f, ...fs.readdirSync(path.join(path.dirname(app), f))]) }; };
   const rows = () => { const db = new DatabaseSync(path.join(data, 'liza.db'), { readOnly: true }); try { return JSON.stringify([db.prepare('SELECT * FROM games ORDER BY id').all(), db.prepare('PRAGMA user_version').get()]); } finally { db.close(); } };
   const notice = page => page.run("document.querySelector('#aviso').hidden ? '' : document.querySelector('#aviso').innerText");
   const press = (page, label) => page.run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(label)}).click()`);
@@ -92,7 +96,7 @@ const until = async (f, what, seconds = 180) => { for (const t = Date.now(); Dat
   const update = async (label, done) => {
     const t0 = Date.now(); await press(page, 'Actualizar'); page.close();
     const s = await until(async () => {
-      try { const next = await connect(PORT, 5), s = await next.api('updates'); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; }
+      try { const next = await connect(PORT, 5), s = await next.api('updates'); see({ version: s.version, phase: s.phase, error: s.error, result: s.result }); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; see(`${e.message} ${JSON.stringify(look())}`); }
     }, label);
     console.log(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return s;
@@ -120,4 +124,8 @@ const until = async (f, what, seconds = 180) => { for (const t = Date.now(); Dat
   await until(async () => fetch(`http://127.0.0.1:${PORT}/json`).then(() => false, () => true), 'la app se cierra', 20);
   server.close(); fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   console.log(`Correcto en ${target}: actualiza, conserva la base, y vuelve atrás con su base si la versión nueva no abre.`);
-})().then(() => process.exit(0), e => { console.error(e); try { console.error('resultado:', fs.readFileSync(path.join(data, 'actualizacion', 'resultado'), 'utf8')); } catch {} process.exit(1); });
+})().then(() => process.exit(0), e => {
+  console.error(e, `\nPaso a paso:\n${seen.join('\n')}\nAl final: ${JSON.stringify(look())}`);
+  for (const f of ['resultado', 'trabajo.json']) try { console.error(f, fs.readFileSync(path.join(data, 'actualizacion', f), 'utf8')); } catch {}
+  process.exit(1);
+});

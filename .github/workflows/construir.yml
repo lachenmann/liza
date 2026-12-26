@@ -99,19 +99,34 @@ jobs:
           node build/probar-datos.js crear v050/Liza-win32-x64/Liza.exe
           node build/probar-datos.js comprobar revisar/Liza-Chess-win32-x64/Liza.exe
 
-      # Con versiones ficticias y una clave creada en el momento, que la app publicada no acepta.
-      - name: Actualización completa y vuelta atrás (macOS)
-        if: runner.os == 'macOS'
-        run: node build/probar-actualizacion.js dist/Liza-Chess-darwin-arm64
-      - name: Actualización completa y vuelta atrás (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a node build/probar-actualizacion.js dist/Liza-Chess-linux-x64
-      - name: Actualización completa y vuelta atrás (Windows)
-        if: runner.os == 'Windows'
-        run: node build/probar-actualizacion.js dist/Liza-Chess-win32-x64 "$PROGRAMFILES (x86)/NSIS/makensis.exe"
-
       - uses: actions/upload-artifact@v4
         with: { name: "Liza-Chess-${{ matrix.target }}", path: "Liza-Chess-${{ matrix.target }}.${{ runner.os == 'Windows' && 'zip' || 'tar.gz' }}", if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with: { name: Liza-Chess-Instalador, path: Liza-Chess-Instalador.exe, if-no-files-found: error }
+
+  # Actualización completa y vuelta atrás, con versiones ficticias y una clave creada en el momento, que la app publicada no acepta.
+  actualizacion:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: darwin-arm64 }
+          - { os: windows-latest, target: win32-x64 }
+          - { os: ubuntu-latest, target: linux-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run dist -- ${{ matrix.target }}
+      - name: Preparar NSIS (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
+      - name: Actualizar y volver atrás
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node build/probar-actualizacion.js dist/Liza-Chess-${{ matrix.target }} "C:/Program Files (x86)/NSIS/makensis.exe"
