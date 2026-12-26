@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
 
-## 0.6.0 - sin publicar
+## 0.6.0 - 2026-12-26
 
 - La app pasa a llamarse **Liza Chess**. Los datos siguen en la misma carpeta, «Liza»: tus torneos, partidas, piezas y sonidos aparecen como estaban. En Windows, el instalador cambia los accesos directos antiguos por los nuevos, y no crea uno en el escritorio si no lo tenías.
 - «Ver en el teléfono» propone la red por la que el equipo sale a la red, en vez de la primera de la lista. Reconoce las redes de máquinas virtuales y VPN también por su dirección MAC y su rango, y las deja al final, marcadas. Recuerda la red que elijas y, si nadie se conecta en 20 segundos, muestra una ayuda breve.
