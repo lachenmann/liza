@@ -173,7 +173,8 @@ class Updates {
       if (r && !r.ok) { this.result = r; this.settings.set({ failed: r.version }); this.hidden = false; }
     }
     this.onChange();
-    const later = (n = 0) => { if (!this.closed && this.phase === 'idle' && !tidy(dir) && n < 120) this.tidying = setTimeout(later, 1000, n + 1).unref(); };
+    // Consultar no estorba a la limpieza; una descarga nueva sí usa esa carpeta, y ya la limpió ella.
+    const later = (n = 0) => { if (!this.closed && ['idle', 'checking'].includes(this.phase) && !tidy(dir) && n < 120) this.tidying = setTimeout(later, 1000, n + 1).unref(); };
     later();
     return this.check();
   }

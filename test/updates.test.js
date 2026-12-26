@@ -241,6 +241,16 @@ test('actualizar: si no se puede reemplazar, o la app no se cierra, todo queda i
   await swap({ ...w.job, kind: 'windows' }, { ...w.tools, install: async j => { fs.rmSync(path.join(j.app, 'main.js')); throw new Error('código 2'); } });
   assert.match(w.result().why, /código 2/); assert.match(w.read('app', 'main.js'), /'vieja /);
 });
+test('actualizar: una consulta en curso no impide limpiar lo que dejó la actualización', async t => {
+  const { U, dir } = await setup(t, { site: { reply: () => {} } }); // el servidor nunca contesta
+  const marks = path.join(dir, 'actualizacion'), helper = spawn(process.execPath, ['-e', 'setTimeout(()=>{},1500)']);
+  fs.mkdirSync(marks); fs.writeFileSync(path.join(marks, 'prueba'), '0.6.0'); fs.writeFileSync(path.join(marks, 'ayudante'), String(helper.pid));
+  U.ready();
+  assert.equal(U.state().phase, 'checking'); assert.deepEqual(U.state().result, { ok: true, version: '0.6.0' });
+  assert.equal(fs.readFileSync(path.join(marks, 'lista'), 'utf8'), '0.6.0');
+  await until(() => !fs.existsSync(marks), 'la limpieza');
+  assert.equal(U.state().phase, 'checking');
+});
 test('actualizar: después de fallar lo cuenta una vez y no insiste con esa versión', async t => {
   const { app, U, dir } = await setup(t, { site: { manifest: seal(manifest(), pair) } });
   fs.mkdirSync(path.join(dir, 'actualizacion')); fs.writeFileSync(path.join(dir, 'actualizacion', 'resultado'), JSON.stringify({ ok: false, version: '9.0.0', from: '0.6.0', why: 'se cerró al abrirla' }));
