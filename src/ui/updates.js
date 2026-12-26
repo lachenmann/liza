@@ -16,7 +16,7 @@ function drawNotice(s) {
     if (focus) $(`[data-k="${focus}"]`, box)?.focus();
   };
   const act = (k, label, method, cls) => btn(label, () => call(method), cls, { 'data-k': k });
-  const close = label => act('hide', label, 'updateHide'), page = act('go', 'Ir a la descarga', 'openDownload', 'p');
+  const close = label => act('hide', label, 'updateHide'), page = act('go', 'Ir a la descarga', 'openDownload', 'p'), byHand = act('hand', 'Ir a la descarga', 'openDownload');
   if (s.phase === 'installing') return say(`Instalando ${NAME} ${u.version}…`, h('p.soft.small', {}, 'La app se cerrará y volverá a abrirse sola.'));
   if (s.phase === 'downloading') return say(`Descargando ${NAME} ${u.version}… ${Math.floor(s.progress * 100)} %`, h('div.bar', {}, h('i', { style: `width:${s.progress * 100}%` })), act('stop', 'Cancelar', 'updateCancel'));
   if (r && !r.ok) return say(`La versión ${r.version} no se instaló: ${r.why}`, h('p.soft.small', {}, r.failed ? `${r.failed.join('. ')}.` : `Sigues en la ${s.version}, con tus datos como estaban. Puedes instalarla a mano.`), close('Cerrar'), page);
@@ -24,7 +24,7 @@ function drawNotice(s) {
   if (!u || s.hidden) { box.hidden = true; return; }
   const news = h('ul', {}, u.notes.map(n => h('li', {}, n)));
   if (s.pending) return say(`${NAME} ${u.version} se instalará cuando termine el torneo.`, '', act('stop', 'Cancelar', 'updateCancel'));
-  say(`${NAME} ${u.version} está disponible`, [s.error && h('p.bad.small', { role: 'alert' }, s.error), news], close('Ahora no'),
+  say(`${NAME} ${u.version} está disponible`, [s.error && h('p.bad.small', { role: 'alert' }, s.error), news], close('Ahora no'), ...(s.error && u.way !== 'page' ? [byHand] : []),
     u.way === 'page' ? page : btn(s.running ? 'Actualizar al terminar el torneo' : 'Actualizar', () => call('updateStart'), 'p', { 'data-k': 'go', title: `Descarga${u.size ? ` ${nf(u.size / 1e6)} MB` : ''}, respalda tu base, cierra la app y vuelve a abrirla` }));
 }
 function updateDialog() {

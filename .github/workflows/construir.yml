@@ -65,7 +65,7 @@ jobs:
         run: |
           mkdir v050 && cd v050
           gh release download v0.5.0 -R lachenmann/liza -p '*${{ matrix.target }}*' -p '*Instalador*'
-          if [ '${{ runner.os }}' = Windows ]; then unzip -q Liza-win32-x64.zip; else tar -xzf Liza-${{ matrix.target }}.tar.gz; fi
+          if [ '${{ runner.os }}' = Windows ]; then pwsh -NoProfile -Command 'Expand-Archive Liza-win32-x64.zip .'; else tar -xzf Liza-${{ matrix.target }}.tar.gz; fi
       - name: Los datos de la 0.5.0 aparecen completos (macOS)
         if: runner.os == 'macOS'
         run: |
