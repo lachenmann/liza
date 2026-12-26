@@ -2,7 +2,7 @@
 // Copyright 2026 Alevi Peña
 // De dónde se aceptan actualizaciones, y con qué firma. Es lo único que cambia en las copias de prueba (build/probar-actualizacion.js).
 // Clave pública Ed25519 (SPKI en base64). La escribe build/crear-clave.js; la privada nunca está en el repositorio.
-const KEY = '';
+const KEY = 'MCowBQYDK2VwAyEAjKWBsS2L8m4AkLpo0AD0cKK7CzP19fAYsRS8b3VB5kE=';
 const RELEASES = 'https://github.com/lachenmann/liza/releases';
 const MANIFEST = 'Liza-Chess-actualizacion.json';
 
