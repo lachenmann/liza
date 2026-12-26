@@ -209,8 +209,14 @@ function fakeSwap(mode, { fresh = true } = {}) {
 }
 test('actualizar: reemplaza y conserva lo que el usuario tenía junto a la app', async () => {
   const f = fakeSwap('ok');
-  await swap(f.job, f.tools);
+  fs.mkdirSync(f.at('app', 'motores')); fs.writeFileSync(f.at('app', 'motores', 'uno'), 'x'); fs.chmodSync(f.at('app', 'motores', 'uno'), 0o755);
+  // Al abrir la nueva, lo del usuario ya está en su sitio, y la copia anterior sigue entera
+  await swap(f.job, { ...f.tools, launch: j => {
+    for (const d of ['app', '.liza-abc123/anterior']) { assert.equal(f.read(d, 'del usuario.txt'), 'mío'); assert.equal(f.read(d, 'motores', 'uno'), 'x'); }
+    return f.tools.launch(j);
+  } });
   assert.deepEqual(f.result(), { version: '2', from: '1', ok: true });
+  if (process.platform !== 'win32') assert.equal(fs.statSync(f.at('app', 'motores', 'uno')).mode & 0o777, 0o755);
   assert.match(f.read('app', 'main.js'), /nueva/); assert.equal(f.read('app', 'del usuario.txt'), 'mío');
   assert.equal(f.read('datos', 'liza.db'), 'cambiada por nueva', 'la base sigue con la versión nueva');
   // El ayudante aquí es este mismo proceso: mientras viva no se borra nada
@@ -233,6 +239,13 @@ test('actualizar: si no se puede reemplazar, o la app no se cierra, todo queda i
   assert.match(f.result().why, /no se pudo reemplazar/);
   assert.match(f.read('app', 'main.js'), /'vieja /); assert.equal(f.read('datos', 'liza.db'), 'original');
   await until(() => fs.existsSync(f.at('abiertas')) && f.read('abiertas') === 'vieja ', 'se reabre la anterior');
+  // Algo del usuario que no se puede copiar: no se cambia nada, para no perderlo
+  if (process.platform !== 'win32') {
+    const h = fakeSwap('ok'); fs.chmodSync(h.at('app', 'del usuario.txt'), 0);
+    await swap(h.job, h.tools);
+    assert.match(h.result().why, /no se pudo reemplazar/); assert.equal(h.result().failed, undefined); assert.ok(!fs.existsSync(h.job.previous));
+    fs.chmodSync(h.at('app', 'del usuario.txt'), 0o644); assert.equal(h.read('app', 'del usuario.txt'), 'mío'); assert.match(h.read('app', 'main.js'), /'vieja /);
+  }
   const g = fakeSwap('ok'); g.job.pid = process.pid;
   await swap(g.job, { ...g.tools, quit: 300 });
   assert.match(g.result().why, /no se cerró/); assert.match(g.read('app', 'main.js'), /'vieja /); assert.ok(!fs.existsSync(g.at('abiertas')));

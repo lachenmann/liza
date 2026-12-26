@@ -40,8 +40,16 @@ function register({ from }) {
   try { execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion', '/d', from, '/f'], { stdio: 'ignore', windowsHide: true }); } catch {}
 }
 
+// En Linux la carpeta es del usuario: lo que haya agregado junto a la app se copia a la nueva antes de cambiar nada. Así está
+// cuando la nueva abre, y la anterior queda entera por si hay que volver.
+function carry(app, fresh) {
+  const own = new Set(fs.readdirSync(fresh));
+  for (const f of fs.readdirSync(app)) if (!own.has(f)) fs.cpSync(path.join(app, f), path.join(fresh, f), { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
+}
+
 async function replace(job, tools, started) {
   if (job.kind === 'windows') return install(job, tools, started);
+  if (job.kind === 'linux') carry(job.app, job.fresh);
   started();
   await insist(() => fs.renameSync(job.app, job.previous));
   await insist(() => fs.renameSync(job.fresh, job.app));
@@ -119,12 +127,7 @@ async function swap(job, { launch = open, run: runner = run, register: registry 
     opened = true;
     why = await trial(job, at, tools);
   } catch (e) { why = opened ? e.message : `no se pudo reemplazar (${e.code || e.message})`; }
-  if (!why) {
-    tell({ ok: true });
-    // En Linux la carpeta es del usuario: lo que haya agregado junto a la app pasa a la nueva.
-    if (job.kind === 'linux') for (const f of fs.readdirSync(job.previous)) if (!fs.existsSync(path.join(job.app, f))) fs.renameSync(path.join(job.previous, f), path.join(job.app, f));
-    return;
-  }
+  if (!why) return tell({ ok: true });
   fs.rmSync(at('prueba'), { force: true });
   const failed = [];
   if (touched) try { await undo(job, tools); } catch (e) { failed.push(`no se pudo devolver la app anterior a su sitio (${e.code || e.message}): está en ${job.previous}`); }
