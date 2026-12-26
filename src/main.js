@@ -4,13 +4,15 @@ const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, powerSaveBlocker,
 const path = require('node:path');
 const fs = require('node:fs');
 const { createApi } = require('./core/api');
+const { starting } = require('./core/updates');
+const { RELEASES } = require('./core/update-source');
 const { toPgn } = require('./core/pgn');
 const { place, heightFor, MIN, WIDTH, HEIGHT } = require('./core/placement');
 
 // La carpeta de datos se llama «Liza» aunque la app se muestre como «Liza Chess»: así cada versión encuentra la base de la
 // anterior. Va antes del bloqueo de instancia única, que vive en esa misma carpeta.
 app.setPath('userData', process.env.LIZA_DATA || path.join(app.getPath('appData'), 'Liza'));
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) app.quit(); else starting(app.getPath('userData'));
 
 // Piezas y sonidos: liza://recursos/piezas/wK.svg, liza://recursos/sonidos/Move.mp3.
 // Si existe el archivo en <userData>/personal/ se usa ese; si no, el libre incluido.
@@ -64,6 +66,7 @@ const desktop = {
     return n;
   },
   copy: text => clipboard.writeText(String(text)),
+  openDownload: () => shell.openExternal(`${RELEASES}/latest`),
   openData: () => shell.showItemInFolder(path.join(app.getPath('userData'), 'liza.db')),
   openMini: () => { if (mini) mini.show(); else if (core.runner.running) createMini(); },
   // La página avisa cuando ya escucha: desde ahí el sonido es suyo.
@@ -140,19 +143,26 @@ function createWindow() {
       });
       if (r === 0) return;
     }
-    closing = true;
-    // En otra vuelta: si se pidió salir (Cmd+Q) y no hay nada que esperar, Electron todavía está cancelando ese cierre.
-    core.close().finally(() => setTimeout(() => app.quit()));
+    quit();
   });
+}
+function quit() {
+  if (closing) return;
+  closing = true;
+  // En otra vuelta: si se pidió salir (Cmd+Q) y no hay nada que esperar, Electron todavía está cancelando ese cierre.
+  core.close().finally(() => setTimeout(() => app.quit()));
 }
 
 app.whenReady().then(() => {
   protocol.handle('liza', serveResource);
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
-  try { core = createApi(path.join(app.getPath('userData'), 'liza.db'), emit, { phone: { personal: path.join(app.getPath('userData'), 'personal') } }); }
+  try { core = createApi(path.join(app.getPath('userData'), 'liza.db'), emit, {
+    phone: { personal: path.join(app.getPath('userData'), 'personal') },
+    updates: { version: app.getVersion(), where: { platform: process.platform, arch: process.arch, exe: process.execPath, packaged: app.isPackaged, args: process.argv.slice(1).filter(a => a.startsWith('--')) }, quit },
+  }); }
   catch (e) { dialog.showErrorBox('Liza Chess no pudo abrir la base de datos', e.message); closing = true; return app.quit(); }
   Menu.setApplicationMenu(process.platform === 'darwin'
-    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
+    ? Menu.buildFromTemplate([{ role: 'appMenu', submenu: [{ role: 'about' }, { label: 'Buscar actualizaciones…', click: () => { showMain(); emit({ type: 'updates-open' }); } }, ...['separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'].map(r => (r === 'separator' ? { type: r } : { role: r }))] }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
   createWindow();
 });
 app.on('second-instance', () => { if (win) showMain(); });

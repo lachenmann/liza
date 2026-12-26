@@ -6,6 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 
 - La app pasa a llamarse **Liza Chess**. Los datos siguen en la misma carpeta, «Liza»: tus torneos, partidas, piezas y sonidos aparecen como estaban. En Windows, el instalador cambia los accesos directos antiguos por los nuevos, y no crea uno en el escritorio si no lo tenías.
 - «Ver en el teléfono» propone la red por la que el equipo sale a la red, en vez de la primera de la lista. Reconoce las redes de máquinas virtuales y VPN también por su dirección MAC y su rango, y las deja al final, marcadas. Recuerda la red que elijas y, si nadie se conecta en 20 segundos, muestra una ayuda breve.
+- Actualizaciones desde la app: avisa cuando hay una versión nueva y, si pulsas «Actualizar», la descarga, comprueba su firma, respalda la base, se cierra y vuelve a abrir. Si la versión nueva no abre, restaura la anterior y la base. Nunca durante un torneo. La consulta, una vez al día, se puede apagar.
 
 ## 0.5.0 - 2026-12-25
 

@@ -3,7 +3,7 @@
 App de escritorio para torneos de motores UCI (macOS, Windows, Linux). Dueño: Alevi Peña (`lachenmann`).
 
 ## Minimalismo
-Solo torneos, base de partidas y análisis posterior. Ante una función nueva, la respuesta es no, salvo que Alevi la pida. Fuera de alcance sin pedido expreso: Chess960, suizo, tablas de finales, *pondering*, WinBoard/XBoard, cuentas, nube, telemetría, actualización automática, otros idiomas.
+Solo torneos, base de partidas y análisis posterior. Ante una función nueva, la respuesta es no, salvo que Alevi la pida. Fuera de alcance sin pedido expreso: Chess960, suizo, tablas de finales, *pondering*, WinBoard/XBoard, cuentas, nube, telemetría, actualización sin pulsar un botón, otros idiomas.
 
 ## Idioma
 Interfaz, documentación, comentarios y mensajes de commit en español. Identificadores del código en inglés.
@@ -23,6 +23,9 @@ Electron, JavaScript sin framework ni compilación. Única dependencia de ejecuc
 - Si un motor no arranca, el torneo se pausa; si se cae a mitad de partida, pierde.
 - Las partidas interrumpidas vuelven a `pending`. Borrar un torneo no borra sus partidas.
 - «Ver en el teléfono» (`src/core/phone*.js`): solo lectura, apagado por defecto, en la IP local elegida y nunca en todas las interfaces, con clave en la dirección y comprobación de `Host`. Archivos y campos por lista cerrada: no agregar rutas que cambien algo ni enviar filas enteras de la base. Corre en un hilo aparte para no estorbar los relojes. La red propuesta sale de `network.js` (ruta de salida, sin enviar nada); la app nunca cambia el cortafuegos.
+- Actualizaciones (`src/core/update*.js`, `manifest.js`): nada se descarga ni se instala sin pulsar «Actualizar», y con un torneo en marcha ni siquiera se consulta. Todo lo que se abre pasa antes por firma Ed25519, versión mayor, tamaño y SHA-256. No usar `autoUpdater`. `update-swap.js` corre solo, fuera de la app: únicamente módulos de Node.
+- La clave privada de firma está cifrada en `~/.liza-chess` y solo la usa Alevi: no leerla, no pedir la contraseña, no ponerla en el repositorio ni en los secretos de GitHub. `build/crear-clave.js` y `build/firmar.js` los ejecuta Alevi en su terminal. La clave pública (`KEY` en `update-source.js`) no se cambia: las copias instaladas dejarían de actualizarse.
+- Cada Release lleva los cuatro paquetes y `Liza-Chess-actualizacion.json`, firmado.
 - Evaluaciones siempre desde el punto de vista de las blancas.
 - Nombre visible: «Liza Chess», con espacio y sin guion; en nombres de archivo, `Liza-Chess-…`. Por dentro sigue siendo «Liza» y no se cambia: la carpeta de datos `Liza` (fijada en `src/main.js` antes del bloqueo de instancia única), `liza.db`, `personal/`, `LIZA_DATA`, `liza://`, `appBundleId` `cl.liza.app`, y en Windows `Liza.exe`, `%LOCALAPPDATA%\Programs\Liza` y su clave del registro.
 

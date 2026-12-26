@@ -99,6 +99,17 @@ jobs:
           node build/probar-datos.js crear v050/Liza-win32-x64/Liza.exe
           node build/probar-datos.js comprobar revisar/Liza-Chess-win32-x64/Liza.exe
 
+      # Con versiones ficticias y una clave creada en el momento, que la app publicada no acepta.
+      - name: Actualización completa y vuelta atrás (macOS)
+        if: runner.os == 'macOS'
+        run: node build/probar-actualizacion.js dist/Liza-Chess-darwin-arm64
+      - name: Actualización completa y vuelta atrás (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node build/probar-actualizacion.js dist/Liza-Chess-linux-x64
+      - name: Actualización completa y vuelta atrás (Windows)
+        if: runner.os == 'Windows'
+        run: node build/probar-actualizacion.js dist/Liza-Chess-win32-x64 "$PROGRAMFILES (x86)/NSIS/makensis.exe"
+
       - uses: actions/upload-artifact@v4
         with: { name: "Liza-Chess-${{ matrix.target }}", path: "Liza-Chess-${{ matrix.target }}.${{ runner.os == 'Windows' && 'zip' || 'tar.gz' }}", if-no-files-found: error }
       - uses: actions/upload-artifact@v4

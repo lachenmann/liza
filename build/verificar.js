@@ -17,8 +17,12 @@ const AGPL = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0';
   assert.ok(inside.includes('src/main.js'), 'app.asar no contiene la app');
   // Todo lo que hay en src/ tiene que ir dentro, y en particular lo que solo se abre al usarlo.
   const sources = fs.readdirSync(path.join(__dirname, '..', 'src'), { recursive: true, withFileTypes: true }).filter(f => f.isFile() && !f.name.startsWith('.')).map(f => path.relative(path.join(__dirname, '..'), path.join(f.parentPath, f.name)).replaceAll('\\', '/'));
-  const used = ['core/nombres.tsv', 'core/variantes.tsv', 'core/names.js', 'core/phone.js', 'core/phone-server.js', 'core/network.js', 'core/settings.js', 'core/qr.js', 'core/replay.js', 'ui/phone.html', 'ui/phone.css', 'ui/phone.js'].map(f => `src/${f}`);
+  const used = ['core/nombres.tsv', 'core/variantes.tsv', 'core/names.js', 'core/phone.js', 'core/phone-server.js', 'core/network.js', 'core/settings.js', 'core/manifest.js', 'core/updates.js', 'core/update-source.js', 'core/update-install.js', 'core/update-swap.js', 'core/qr.js', 'core/replay.js', 'ui/updates.js', 'ui/phone.html', 'ui/phone.css', 'ui/phone.js'].map(f => `src/${f}`);
   assert.deepEqual([...new Set([...used, ...sources])].filter(f => !inside.includes(f)), [], 'faltan archivos en app.asar');
+
+  // La clave y la dirección de las actualizaciones son las del repositorio; lo que se publica tiene que llevar clave.
+  assert.ok(asar.extractFile(archive, path.join('src', 'core', 'update-source.js')).equals(fs.readFileSync(path.join(__dirname, '..', 'src', 'core', 'update-source.js'))), 'update-source.js no es el del repositorio');
+  if (process.env.GITHUB_REF_TYPE === 'tag') assert.ok(require('../src/core/update-source').KEY, 'falta la clave pública de las actualizaciones (build/crear-clave.js)');
 
   const personal = [...files, ...inside].filter(f => f.split('/').some(p => p.toLowerCase() === 'personal'));
   assert.deepEqual(personal, [], 'el paquete contiene personal/');

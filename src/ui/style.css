@@ -23,6 +23,11 @@ nav button:hover{background:var(--hover)}
 nav button.on{color:var(--ink);background:var(--hover);font-weight:600}
 nav .sp{flex:1}
 nav .small{font-size:12px}
+/* Aviso de actualización: una franja sobre la vista, solo cuando hay algo que decir. */
+body:has(#aviso:not([hidden])){grid-template-rows:auto minmax(0,1fr)}body:has(#aviso:not([hidden])) nav{grid-row:1/3}
+#aviso{padding:10px 28px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;gap:6px 14px;align-items:flex-start}#aviso[hidden]{display:none}
+#aviso .grow{padding-top:5px}#aviso ul{margin:3px 0 0;padding-left:17px;max-height:76px;overflow:auto;font-size:12.5px;color:var(--soft)}#aviso p{margin:3px 0 0}
+#aviso .bar{margin:9px 0 6px}
 main{overflow:auto;padding:22px 28px 40px;min-width:0}
 h1{font-size:22px;font-weight:650;letter-spacing:-.015em;margin:0}
 h2{font-size:14px;font-weight:650;margin:26px 0 8px}

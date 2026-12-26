@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright 2026 Alevi Peña
+// Uso: node build/probar-actualizacion.js paquete-de-este-sistema [makensis]
+// Actualización completa entre versiones ficticias, con la app de verdad: 90.0.1 → 90.0.2, y luego una 90.0.3 que daña la base y
+// no arranca. Las tres salen del paquete ya construido; solo cambian la versión, el servidor (uno local) y la clave, que se crea
+// aquí y no se guarda. En Windows solo corre en GitHub Actions, porque instala; en los demás, todo ocurre en carpetas temporales.
+const path = require('node:path'), fs = require('node:fs'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
+const { spawn, execFile } = require('node:child_process'), { once } = require('node:events'), { promisify } = require('node:util');
+const { generateKeyPairSync } = require('node:crypto'), { DatabaseSync } = require('node:sqlite');
+const { connect, wait } = require('./cdp');
+const { publicText, seal } = require('./firma'), { FILES, describe } = require('./firmar');
+const { MANIFEST } = require('../src/core/update-source');
+const run = promisify(execFile), CI = process.env.GITHUB_ACTIONS === 'true', P = process.platform, target = `${P}-${process.arch}`;
+if (P === 'win32' && !CI) { console.error('En Windows solo se ejecuta en GitHub Actions.'); process.exit(1); }
+const [pack, makensis] = process.argv.slice(2).map(p => path.resolve(p));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'liza-act-')), data = path.join(work, 'datos'), PORT = 9335;
+const asarOf = P === 'darwin' ? 'Liza Chess.app/Contents/Resources/app.asar' : 'resources/app.asar';
+const until = async (f, what, seconds = 180) => { for (const t = Date.now(); Date.now() - t < seconds * 1000; await wait(500)) { const r = await f(); if (r) return r; } throw new Error(`no ocurrió: ${what}`); };
+
+(async () => {
+  const asar = await import('@electron/asar');
+  const site = {}, server = http.createServer((req, res) => {
+    const file = req.url === `/latest/download/${MANIFEST}` ? site.manifest : /^\/download\/v([\d.]+)\/([\w.-]+)$/.exec(req.url);
+    if (typeof file === 'string') return res.end(file);
+    if (!file) { res.statusCode = 404; return res.end(); }
+    fs.createReadStream(path.join(work, 'sitio', file[1], file[2])).pipe(res);
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`, key = generateKeyPairSync('ed25519').privateKey;
+
+  // Una versión ficticia a partir del paquete. Devuelve su carpeta.
+  async function build(version, first = '') {
+    const dir = path.join(work, version, `Liza-Chess-${target}`), src = path.join(work, version, 'src');
+    fs.cpSync(pack, dir, { recursive: true, verbatimSymlinks: true });
+    asar.extractAll(path.join(dir, asarOf), src);
+    const edit = (f, g) => fs.writeFileSync(path.join(src, f), g(fs.readFileSync(path.join(src, f), 'utf8')));
+    edit('package.json', s => JSON.stringify({ ...JSON.parse(s), version }));
+    edit('src/core/update-source.js', () => `module.exports = { KEY: '${publicText(key)}', MANIFEST: '${MANIFEST}', RELEASES: '${base}', allowed: u => u.startsWith('${base}/') };\n`);
+    edit('src/main.js', s => first + s);
+    await asar.createPackage(src, path.join(dir, asarOf));
+    if (P === 'darwin') await run('codesign', ['--force', '--deep', '--sign', '-', path.join(dir, 'Liza Chess.app')]);
+    return dir;
+  }
+  // Su Release: el paquete de este sistema y el manifiesto firmado.
+  async function publish(version, dir) {
+    const out = path.join(work, 'sitio', version); fs.mkdirSync(out, { recursive: true });
+    for (const f of Object.values(FILES)) fs.writeFileSync(path.join(out, f), 'otro sistema');
+    if (P === 'win32') await run(makensis, ['/V2', '/XSetCompressor /FINAL zlib', `-DVERSION=${version}`, `-DORIGEN=${dir}`, `-DSALIDA=${path.join(out, FILES[target])}`, path.join(__dirname, 'instalador.nsi')], { cwd: __dirname });
+    else await run('tar', ['-czf', path.join(out, FILES[target]), '-C', path.dirname(dir), path.basename(dir)]);
+    return seal(describe(out, version, [`Novedad de la ${version}`]), key);
+  }
+  const breaks = `const D = new (require('node:sqlite').DatabaseSync)(require('node:path').join(process.env.LIZA_DATA, 'liza.db')); D.exec('DELETE FROM games; PRAGMA user_version=99'); D.close(); process.exit(1);\n`;
+  const [one, two, three] = await Promise.all([build('90.0.1'), build('90.0.2'), build('90.0.3', breaks)]);
+  const [, good, broken] = await Promise.all([P === 'win32' ? publish('90.0.1', one) : null, publish('90.0.2', two), publish('90.0.3', three)]);
+
+  // Instalar la primera
+  let app;
+  if (P === 'win32') {
+    app = path.join(process.env.LOCALAPPDATA, 'Programs', 'Liza');
+    assert.ok(!fs.existsSync(app), 'el equipo parte sin la app');
+    await run(path.join(work, 'sitio', '90.0.1', FILES[target]), ['/S']);
+  } else if (P === 'darwin') {
+    app = path.join(CI ? '/Applications' : path.join(work, 'Mis apps'), 'Liza Chess.app');
+    if (CI) fs.rmSync(app, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(app), { recursive: true });
+    fs.renameSync(path.join(one, 'Liza Chess.app'), app);
+  } else {
+    app = path.join(work, 'mi carpeta'); fs.renameSync(one, app);
+    fs.writeFileSync(path.join(app, 'mi motor'), 'del usuario');
+  }
+  const exe = path.join(app, { darwin: 'Contents/MacOS/Liza Chess', win32: 'Liza.exe', linux: 'liza' }[P]);
+  const installed = () => JSON.parse(asar.extractFile(path.join(app, P === 'darwin' ? 'Contents/Resources/app.asar' : 'resources/app.asar'), 'package.json')).version;
+  const leftovers = () => fs.readdirSync(path.dirname(app)).filter(f => f.startsWith('.liza-'));
+  const rows = () => { const db = new DatabaseSync(path.join(data, 'liza.db'), { readOnly: true }); try { return JSON.stringify([db.prepare('SELECT * FROM games ORDER BY id').all(), db.prepare('PRAGMA user_version').get()]); } finally { db.close(); } };
+  const notice = page => page.run("document.querySelector('#aviso').hidden ? '' : document.querySelector('#aviso').innerText");
+  const press = (page, label) => page.run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(label)}).click()`);
+
+  fs.mkdirSync(data); site.manifest = good;
+  spawn(exe, [`--remote-debugging-port=${PORT}`, ...(P === 'linux' ? ['--no-sandbox'] : [])], { env: { ...process.env, LIZA_DATA: data }, stdio: 'ignore', detached: true }).unref();
+  let page = await connect(PORT);
+  assert.equal((await page.api('updates')).version, '90.0.1');
+  const fake = path.join(__dirname, '..', 'test', 'fake-engine.js'), ids = [];
+  for (const m of ['winner', 'loser']) ids.push((await page.api('addEngine', { path: process.execPath, args: `"${fake}" ${m}` })).id);
+  const t = await page.api('createTournament', { name: 'Antes de actualizar', engines: ids, format: 'roundrobin', gamesPerPair: 2, tc: { type: 'movetime', ms: 50 }, concurrency: 1, openings: { source: 'builtin' }, adj: { resign: true } });
+  await page.api('startTournament', t);
+  await until(async () => (await page.api('tournament', t)).status === 'done', 'el torneo termina', 60);
+  const before = rows();
+
+  await until(async () => /90\.0\.2 está disponible/.test(await notice(page)), 'el aviso', 20);
+  assert.match(await notice(page), /Novedad de la 90\.0\.2/);
+  // Lo que hace la app desde que se pulsa el botón hasta que responde otra vez
+  const update = async (label, done) => {
+    const t0 = Date.now(); await press(page, 'Actualizar'); page.close();
+    const s = await until(async () => {
+      try { const next = await connect(PORT, 5), s = await next.api('updates'); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; }
+    }, label);
+    console.log(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    return s;
+  };
+  await update('90.0.1 → 90.0.2', s => s.version === '90.0.2' && s.result);
+  assert.match(await notice(page), /se actualizó a la 90\.0\.2/);
+  assert.equal(installed(), '90.0.2'); assert.equal(rows(), before, 'la base cambió');
+  if (P === 'linux') assert.equal(fs.readFileSync(path.join(app, 'mi motor'), 'utf8'), 'del usuario');
+  await until(() => !leftovers().length && !fs.existsSync(path.join(data, 'actualizacion')), 'limpiar lo que sobró', 40);
+  assert.equal(fs.readdirSync(path.join(data, 'respaldos')).length, 1);
+
+  site.manifest = broken;
+  await press(page, 'Cerrar'); await press(page, 'Buscar actualizaciones');
+  await until(async () => /90\.0\.3 está disponible/.test(await notice(page)), 'el aviso', 20);
+  const s = await update('90.0.3 rota → de vuelta a la 90.0.2', s => s.version === '90.0.2' && s.result && !s.result.ok);
+  assert.deepEqual([s.result.version, s.result.failed], ['90.0.3', undefined]);
+  assert.match(await notice(page), /90\.0\.3 no se instaló/);
+  assert.equal(installed(), '90.0.2'); assert.equal(rows(), before, 'la base no se restauró');
+  assert.equal((await page.api('games', {})).total, 2);
+  await until(() => !leftovers().length && !fs.existsSync(path.join(data, 'actualizacion')), 'limpiar lo que sobró', 40);
+  assert.equal(fs.readdirSync(path.join(data, 'respaldos')).length, 2);
+  if (P === 'win32') assert.match((await run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion'])).stdout, /90\.0\.2/);
+
+  page.run('window.close()').catch(() => {});
+  await until(async () => fetch(`http://127.0.0.1:${PORT}/json`).then(() => false, () => true), 'la app se cierra', 20);
+  server.close(); fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  console.log(`Correcto en ${target}: actualiza, conserva la base, y vuelve atrás con su base si la versión nueva no abre.`);
+})().then(() => process.exit(0), e => { console.error(e); try { console.error('resultado:', fs.readFileSync(path.join(data, 'actualizacion', 'resultado'), 'utf8')); } catch {} process.exit(1); });

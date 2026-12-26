@@ -18,7 +18,8 @@ for (const kind of ['vivo', 'visor']) boardSize.apply(kind, boardSize.read(kind)
 
 // El encabezado puede ocupar una o dos líneas: se mide para saber cuánto alto queda.
 function trackTop(head, target) {
-  new ResizeObserver(() => target.style.setProperty('--top', `${target.offsetTop}px`)).observe(head);
+  const o = new ResizeObserver(() => target.style.setProperty('--top', `${target.offsetTop}px`));
+  o.observe(head); o.observe($('#aviso')); // el aviso de actualización empuja todo hacia abajo
 }
 
 function addGrip(wrap, kind) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Alevi Peña
 // Un solo archivo SQLite con todo: motores, torneos y partidas.
-const { DatabaseSync } = require('node:sqlite');
+const { DatabaseSync, backup } = require('node:sqlite');
 const { recognize } = require('./names');
 
 const SCHEMA = `
@@ -53,6 +53,15 @@ class DB {
                   UPDATE tournaments SET status='paused' WHERE status='running';`);
   }
   close() { this.db.close(); }
+  /** Copia consistente en otro archivo, con la base abierta. Se comprueba antes de darla por buena. */
+  async backup(file) {
+    await backup(this.db, file);
+    const copy = new DatabaseSync(file);
+    try {
+      copy.exec('PRAGMA journal_mode=DELETE'); // un solo archivo, sin -wal ni -shm
+      if (copy.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw new Error('La copia de la base salió dañada. No se cambió nada.');
+    } finally { copy.close(); }
+  }
   // Todo o nada: si algo falla, la base queda como estaba. Una base de una versión posterior no se toca.
   _migrate() {
     const v = Math.max(1, this.db.prepare('PRAGMA user_version').get().user_version);

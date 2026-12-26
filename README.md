@@ -47,6 +47,20 @@ Botón «Ver en el teléfono» → encender → escanear el código QR con la c�
 - La conexión no va cifrada (HTTP): úsala en tu red, no en una wifi pública.
 - Si el teléfono no conecta, revisa que esté en la misma red, que no sea una red de invitados y que el cortafuegos del equipo permita a Liza Chess recibir conexiones en redes privadas.
 
+## Actualizaciones
+
+Al abrir, y como máximo una vez al día, Liza Chess consulta en GitHub si hay una versión nueva. Si la hay, muestra sus novedades y el botón «Actualizar»: nada se descarga ni se instala sin pulsarlo. En «Buscar actualizaciones» puedes consultar cuando quieras o apagar la consulta automática. No se envían datos de uso.
+
+- Nunca interrumpe un torneo: con uno en marcha no consulta, no descarga y no instala. Si pulsas «Actualizar», espera a que termine.
+- Solo acepta versiones posteriores, descargadas por HTTPS de los Releases de este repositorio y firmadas con la clave del autor.
+- Antes de instalar guarda una copia de tu base en la carpeta `respaldos`, junto a `liza.db`, y conserva las tres últimas. Si la versión nueva no abre, vuelve sola a la anterior, con esa copia.
+- No pide permisos de administrador. Si no puede reemplazarse sola (el `.zip` de Windows, o una carpeta donde no puedes escribir), te lleva a la página de descarga.
+- Desde la 0.5.0 o anterior, la 0.6.0 se instala a mano: las versiones siguientes ya se actualizan desde la app.
+
+### Publicar una versión
+
+Una sola vez, `node build/crear-clave.js` crea la clave de firma: la privada queda cifrada con contraseña en `~/.liza-chess`, fuera del repositorio. En cada versión, con los paquetes de GitHub en una carpeta, `node build/firmar.js carpeta` crea `Liza-Chess-actualizacion.json`, que se sube al Release junto a ellos. Ambos piden la contraseña en la terminal.
+
 ## Licencia y créditos
 
 Liza Chess es software libre, bajo la GNU GPL, versión 3 o posterior ([`LICENSE`](LICENSE)). Piezas, sonidos y dependencias: [`CREDITOS.md`](CREDITOS.md).
@@ -76,6 +90,9 @@ No lo sincronices entre dos equipos con la app abierta.
 | `src/core/network.js` | Qué redes tiene el equipo y cuál proponer |
 | `src/core/phone-server.js` | Su servidor de solo lectura, en un hilo aparte |
 | `src/core/qr.js` | Código QR |
+| `src/core/updates.js` | Actualizaciones: cuándo consultar, descargar e instalar |
+| `src/core/manifest.js`, `update-source.js` | Qué se acepta: firma, versión y dirección |
+| `src/core/update-install.js`, `update-swap.js` | Reemplazo de la app y vuelta atrás |
 | `src/core/settings.js` | Ajustes de este equipo (`ajustes.json`) |
 | `src/core/api.js` | Lo que la interfaz puede pedir |
 | `src/ui/` | Interfaz, sin frameworks (`phone.*` es la página del teléfono) |

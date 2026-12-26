@@ -10,6 +10,7 @@ const { schedule, standings, pairings, cycles } = require('./schedule');
 const { replay } = require('./replay');
 const { Phone } = require('./phone');
 const { Settings } = require('./settings');
+const { Updates } = require('./updates');
 const openings = require('./openings');
 const themes = require('./themes');
 const { toPgn } = require('./pgn');
@@ -30,13 +31,15 @@ function cleanTc(tc) {
 }
 
 // phone: { personal } y, en las pruebas, { addresses, route, port }: ver phone.js.
-function createApi(file, emit, { phone: phoneOptions } = {}) {
+// updates: { version, where, quit } y, en las pruebas, { source, now, free, install }: ver updates.js.
+function createApi(file, emit, { phone: phoneOptions, updates: updateOptions } = {}) {
   names.load(); // ahora, y no en medio de una partida
   const db = new DB(file);
   const runner = new Runner(db);
   const analyzer = new Analyzer(emit);
   const settings = new Settings(path.join(path.dirname(file), 'ajustes.json'));
   const phone = new Phone({ settings, ...phoneOptions, runner, file, onChange: () => emit({ type: 'phone' }), onProblem: message => emit({ type: 'problem', message }) });
+  const updates = new Updates({ version: require('../../package.json').version, source: require('./update-source'), ...updateOptions, data: path.dirname(file), settings, runner, backup: to => db.backup(to), onChange: () => emit({ type: 'update' }) });
   // Qué puesto se sigue: es el tablero que suena y el que muestra el mini tablero. Se decide aquí
   // para que las dos ventanas coincidan. Si el puesto se queda sin partidas, pasa al primero que siga.
   const active = new Set();
@@ -127,7 +130,7 @@ function createApi(file, emit, { phone: phoneOptions } = {}) {
     },
     live: () => ({ follow, games: [...runner.live.values()] }),
     follow: slot => { if (active.has(slot)) setFollow(slot); },
-    startTournament: id => { runner.start(id).catch(e => emit({ type: 'problem', message: e.message })); },
+    startTournament: id => { if (updates.phase === 'installing') throw new Error('Liza Chess se está actualizando y va a cerrarse.'); runner.start(id).catch(e => emit({ type: 'problem', message: e.message })); },
     pauseTournament: () => runner.pause(),
     stopTournament: () => runner.stop(),
     deleteTournament: async id => { if (runner.tid === id) await runner.stop(); db.deleteTournament(id); phone.changed(); },
@@ -150,10 +153,18 @@ function createApi(file, emit, { phone: phoneOptions } = {}) {
     },
     analyzeGameStop: () => analyzer.cancelGame?.(),
 
+    updates: () => updates.state(),
+    updatesReady: () => { updates.ready(); },
+    updatesCheck: () => updates.check({ manual: true }),
+    updatesAuto: on => updates.setAuto(on),
+    updateStart: () => { updates.start(); },
+    updateCancel: () => updates.cancel(),
+    updateHide: () => updates.hide(),
+
     phone: () => phone.state(),
     phoneSet: ({ on, address }) => phone.set({ on: !!on, address }),
     phoneRenew: () => phone.renew(),
   };
-  return { api, db, runner, phone, async close() { clearTimeout(leaving); await phone.stop(); analyzer.stop(); analyzer.cancelGame?.(); await runner.stop(); db.close(); } };
+  return { api, db, runner, phone, updates, async close() { clearTimeout(leaving); updates.close(); await phone.stop(); analyzer.stop(); analyzer.cancelGame?.(); await runner.stop(); db.close(); } };
 }
 module.exports = { createApi };

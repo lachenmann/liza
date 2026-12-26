@@ -10,6 +10,8 @@ window.liza.on(e => {
   if (e.type === 'problem') toast(e.message, 12000);
   if (e.type === 'mini') miniOpen = e.open;
   if (e.type === 'phone') phoneChanged();
+  if (e.type === 'update') updateChanged();
+  if (e.type === 'updates-open') updateDialog();
   listeners[e.type]?.(e);
 });
 const TABS = [['tournaments', 'Torneos'], ['games', 'Partidas'], ['engines', 'Motores']];
@@ -22,7 +24,7 @@ async function go(name, arg) {
   const tab = { tournament: 'tournaments', create: 'tournaments', game: 'games', engine: 'engines' }[name] || name;
   $('#nav').replaceChildren(h('div.brand', {}, 'Liza Chess'),
     ...TABS.map(([k, l]) => h('button', { class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null, onclick: () => go(k) }, l)),
-    h('div.sp'), h('button.small', { id: 'phone', onclick: phoneDialog, title: 'Mirar los torneos desde el teléfono, en la misma red wifi' }, 'Ver en el teléfono'), h('button.small', { 'aria-pressed': String(Sound.on), title: 'Sonido de las jugadas', onclick: e => { Sound.toggle(); e.currentTarget.textContent = `Sonido: ${Sound.on ? 'sí' : 'no'}`; e.currentTarget.setAttribute('aria-pressed', String(Sound.on)); } }, `Sonido: ${Sound.on ? 'sí' : 'no'}`), h('button.small', { onclick: () => call('openData'), title: 'Abre la carpeta con el archivo liza.db' }, 'Base de datos'));
+    h('div.sp'), h('button.small', { id: 'phone', onclick: phoneDialog, title: 'Mirar los torneos desde el teléfono, en la misma red wifi' }, 'Ver en el teléfono'), h('button.small', { 'aria-pressed': String(Sound.on), title: 'Sonido de las jugadas', onclick: e => { Sound.toggle(); e.currentTarget.textContent = `Sonido: ${Sound.on ? 'sí' : 'no'}`; e.currentTarget.setAttribute('aria-pressed', String(Sound.on)); } }, `Sonido: ${Sound.on ? 'sí' : 'no'}`), h('button.small', { onclick: () => call('openData'), title: 'Abre la carpeta con el archivo liza.db' }, 'Base de datos'), h('button.small', { onclick: updateDialog }, 'Buscar actualizaciones'));
   phoneMark();
   const el = h('div');
   await VIEWS[name](el, arg, () => mine === token);
@@ -462,4 +464,5 @@ VIEWS.engine = async (el, id, alive) => {
     h('div.foot', {}, h('span.soft.small.grow', {}, 'Los torneos ya creados conservan las opciones con que empezaron.'), h('button.b.p', { type: 'submit' }, 'Guardar'))));
 };
 
-go('tournaments');
+// Con la primera vista dibujada, la app funciona: recién ahí se da por buena una actualización.
+go('tournaments').then(() => call('updatesReady'));
