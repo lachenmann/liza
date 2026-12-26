@@ -37,6 +37,8 @@ No incluye: Chess960, tablas de finales, formato suizo, *pondering* ni motores W
 
 ## Ver en el teléfono
 
+![La vista del teléfono: partida en vivo en claro y en oscuro, y una partida terminada](.github/capturas/telefono.png)
+
 Botón «Ver en el teléfono» → encender → escanear el código QR con la cámara. Se ven las partidas en vivo, la tabla y las partidas terminadas, jugada a jugada.
 
 - Solo se puede mirar: desde el teléfono no se puede iniciar, pausar ni borrar nada, y no se muestran rutas ni la configuración de los motores.
