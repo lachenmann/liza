@@ -9,7 +9,7 @@ const { generateKeyPairSync, createHash } = require('node:crypto'), { spawn } = 
 const { DatabaseSync } = require('node:sqlite');
 const { createApi } = require('../src/core/api');
 const { newer, openManifest } = require('../src/core/manifest');
-const { findPlace, tidy } = require('../src/core/update-install');
+const { findPlace, held, tidy } = require('../src/core/update-install');
 const { swap } = require('../src/core/update-swap');
 const real = require('../src/core/update-source');
 const { publicText, seal, lock, unlock } = require('../build/firma');
@@ -224,6 +224,78 @@ test('actualizar: reemplaza y conserva lo que el usuario tenía junto a la app',
   fs.rmSync(path.join(f.job.marks, 'ayudante'));
   assert.equal(tidy(f.job.marks), true); assert.ok(!fs.existsSync(f.job.staging)); assert.ok(!fs.existsSync(f.job.marks));
 });
+// Lo del usuario, suelto, en una carpeta suya y dentro de una de la app
+const OWN = ['del usuario.txt', path.join('motores', 'uno'), path.join('recursos', 'mis libros', 'libro.bin')];
+function withOwn(mode) {
+  const f = fakeSwap(mode);
+  for (const p of OWN.slice(1)) { fs.mkdirSync(path.dirname(f.at('app', p)), { recursive: true }); fs.writeFileSync(f.at('app', p), 'mío'); }
+  for (const d of [f.job.app, f.job.fresh]) { fs.mkdirSync(path.join(d, 'recursos'), { recursive: true }); fs.writeFileSync(path.join(d, 'recursos', 'app.asar'), d === f.job.app ? 'anterior' : 'nuevo'); }
+  f.has = dir => OWN.filter(p => fs.existsSync(path.join(dir, p)) && fs.readFileSync(path.join(dir, p), 'utf8') === 'mío');
+  // Como si el ayudante ya no estuviera
+  f.dead = () => fs.rmSync(path.join(f.job.marks, 'ayudante'), { force: true });
+  return f;
+}
+test('traslado: también las subcarpetas, y ya están cuando abre la nueva', async () => {
+  const f = withOwn('ok'); let seen = null;
+  await swap(f.job, { ...f.tools, launch: j => { seen = f.has(j.app); return f.tools.launch(j); } });
+  assert.deepEqual(seen, OWN); assert.deepEqual(f.result(), { version: '2', from: '1', ok: true });
+  assert.equal(f.read('app', 'recursos', 'app.asar'), 'nuevo', 'lo de la app es de la versión nueva');
+  f.dead(); assert.equal(tidy(f.job.marks), true); assert.ok(!fs.existsSync(f.job.staging)); assert.deepEqual(f.has(f.job.app), OWN);
+});
+test('traslado: con la vuelta atrás, todo lo del usuario sigue en su sitio', async () => {
+  const f = withOwn('crash');
+  await swap(f.job, f.tools);
+  assert.equal(f.result().ok, false); assert.equal(f.result().kept, undefined);
+  assert.deepEqual(f.has(f.job.app), OWN); assert.equal(f.read('app', 'recursos', 'app.asar'), 'anterior');
+  f.dead(); assert.equal(tidy(f.job.marks), true); assert.deepEqual(f.has(f.job.app), OWN);
+});
+test('traslado: si un archivo falla, se conserva la versión anterior y se avisa hasta que se cierre el aviso', async t => {
+  const f = withOwn('ok'), copy = fs.copyFileSync;
+  fs.copyFileSync = (a, b, m) => { if (String(a).endsWith(OWN[1])) { fs.writeFileSync(b, 'a medias'); throw Object.assign(new Error('EIO'), { code: 'EIO' }); } return copy(a, b, m); };
+  try { await swap(f.job, f.tools); } finally { fs.copyFileSync = copy; }
+  assert.deepEqual(f.result(), { version: '2', from: '1', ok: true, kept: true });
+  assert.deepEqual(f.has(f.job.app), [OWN[0], OWN[2]], 'pasa todo lo demás'); assert.ok(!fs.existsSync(f.at('app', OWN[1])), 'y no queda a medias');
+  // La versión nueva lo cuenta y no lo borra
+  f.dead(); const { app, U, dir } = await setup(t, {}), marks = path.join(dir, 'actualizacion');
+  fs.cpSync(f.job.marks, marks, { recursive: true }); fs.writeFileSync(path.join(marks, 'prueba'), '0.6.0');
+  await U.ready();
+  assert.deepEqual(U.state().result, { ok: true, version: '0.6.0', kept: { path: f.job.previous, left: [OWN[1]] } });
+  assert.ok(!fs.existsSync(marks)); assert.deepEqual(f.has(f.job.previous), OWN);
+  U.result = null; await U.ready(); // reabrir sin haber cerrado el aviso
+  assert.equal(U.state().result.kept.path, f.job.previous);
+  app.api.updateHide(); await U.ready(); assert.equal(U.state().result, null);
+  assert.deepEqual(f.has(f.job.previous), OWN);
+});
+// El ayudante de verdad, en su proceso, muerto de golpe en un punto elegido
+async function killed(f, where) {
+  const pre = f.at('corte.cjs');
+  fs.writeFileSync(pre, `const fs=require('fs'),die=()=>process.kill(process.pid,'SIGKILL'),{copyFileSync:c,renameSync:r}=fs;let n=0;
+    fs.copyFileSync=(...a)=>{if(${where === 'copy'}&&++n===2)die();return c(...a)};
+    fs.renameSync=(a,b)=>{r(a,b);if(b===${JSON.stringify({ between: f.job.previous, after: f.job.app }[where] || '')})die()};`);
+  const child = spawn(process.execPath, ['-r', pre, path.join(__dirname, '..', 'src', 'core', 'update-swap.js'), path.join(f.job.marks, 'trabajo.json')], { stdio: 'ignore' });
+  const [code] = await once(child, 'exit'); assert.notEqual(code, 0, 'murió antes de terminar');
+  assert.ok(!fs.existsSync(path.join(f.job.marks, 'resultado')));
+}
+test('traslado: el ayudante muere a la mitad y no se pierde nada', async () => {
+  // Copiando: la app instalada no se había tocado
+  const a = withOwn('ok'); await killed(a, 'copy');
+  assert.deepEqual(a.has(a.job.app), OWN); assert.match(a.read('app', 'main.js'), /'vieja /);
+  assert.equal(tidy(a.job.marks), true); assert.ok(!fs.existsSync(a.job.staging)); assert.deepEqual(a.has(a.job.app), OWN);
+  // Entre un cambio de nombre y el otro: la anterior es la única copia
+  const b = withOwn('ok'); await killed(b, 'between');
+  assert.ok(!fs.existsSync(b.job.app)); assert.deepEqual(held(b.job.marks), { path: b.job.previous, left: null });
+  tidy(b.job.marks); assert.deepEqual(b.has(b.job.previous), OWN);
+  // Ya cambiada, con el traslado completo: se puede limpiar
+  const c = withOwn('ok'); await killed(c, 'after');
+  assert.deepEqual(c.has(c.job.app), OWN); assert.equal(held(c.job.marks), null);
+  tidy(c.job.marks); assert.ok(!fs.existsSync(c.job.staging)); assert.deepEqual(c.has(c.job.app), OWN);
+  // Ya cambiada, pero con un traslado incompleto, o sin nota de cómo salió: no se borra
+  for (const note of [JSON.stringify({ left: ['x'] }), '{"left":', null]) {
+    const d = withOwn('ok'); await killed(d, 'after');
+    const file = path.join(d.job.marks, 'traslado'); if (note === null) fs.rmSync(file); else fs.writeFileSync(file, note);
+    assert.ok(held(d.job.marks)); tidy(d.job.marks); assert.deepEqual(d.has(d.job.previous), OWN);
+  }
+});
 for (const [mode, why] of [['crash', /se cerró/], ['hang', /no respondió/]]) test(`actualizar: vuelta atrás si la nueva ${mode === 'crash' ? 'se cae' : 'se cuelga'}`, async () => {
   const f = fakeSwap(mode);
   await swap(f.job, f.tools);
@@ -239,13 +311,6 @@ test('actualizar: si no se puede reemplazar, o la app no se cierra, todo queda i
   assert.match(f.result().why, /no se pudo reemplazar/);
   assert.match(f.read('app', 'main.js'), /'vieja /); assert.equal(f.read('datos', 'liza.db'), 'original');
   await until(() => fs.existsSync(f.at('abiertas')) && f.read('abiertas') === 'vieja ', 'se reabre la anterior');
-  // Algo del usuario que no se puede copiar: no se cambia nada, para no perderlo
-  if (process.platform !== 'win32') {
-    const h = fakeSwap('ok'); fs.chmodSync(h.at('app', 'del usuario.txt'), 0);
-    await swap(h.job, h.tools);
-    assert.match(h.result().why, /no se pudo reemplazar/); assert.equal(h.result().failed, undefined); assert.ok(!fs.existsSync(h.job.previous));
-    fs.chmodSync(h.at('app', 'del usuario.txt'), 0o644); assert.equal(h.read('app', 'del usuario.txt'), 'mío'); assert.match(h.read('app', 'main.js'), /'vieja /);
-  }
   const g = fakeSwap('ok'); g.job.pid = process.pid;
   await swap(g.job, { ...g.tools, quit: 300 });
   assert.match(g.result().why, /no se cerró/); assert.match(g.read('app', 'main.js'), /'vieja /); assert.ok(!fs.existsSync(g.at('abiertas')));

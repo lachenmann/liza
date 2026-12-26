@@ -5,7 +5,7 @@
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), https = require('node:https');
 const { createHash } = require('node:crypto'), { pipeline } = require('node:stream/promises'), { Transform } = require('node:stream');
 const { newer, openManifest } = require('./manifest');
-const { findPlace, prepare, tidy } = require('./update-install');
+const { findPlace, prepare, held, tidy } = require('./update-install');
 
 const DAY = 24 * 3600e3, IDLE = 20000, KEEP = 3, MANIFEST_MAX = 256 * 1024;
 
@@ -73,7 +73,7 @@ class Updates {
     this.found = m && newer(m.version, this.version) ? m : null;
   }
   setAuto(on) { this.settings.set({ auto: !!on }); this.onChange(); }
-  hide() { this._set({ hidden: true, error: null, result: null }); }
+  hide() { if (this.result?.kept?.path) this.settings.set({ kept: null }); this._set({ hidden: true, error: null, result: null }); }
 
   /** Consulta el último Release. Sola, como máximo una vez al día y sin molestar si falla. */
   async check({ manual = false } = {}) {
@@ -164,9 +164,13 @@ class Updates {
   /** La interfaz ya se dibujó: esta versión funciona. Cuenta cómo salió la actualización y borra lo que sobró. */
   ready() {
     const dir = marks(this.data), read = f => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { return null; } };
+    // Archivos del usuario que se quedaron en la versión anterior: se avisa hasta que pulse «Cerrar», aunque reinicie antes.
+    const now = held(dir); if (now) this.settings.set({ kept: { ...now, version: this.version } });
+    const kept = this.settings.get('kept');
+    if (kept?.path && fs.existsSync(kept.path)) this.result = { ok: true, version: kept.version, kept };
     if (read('prueba') === this.version) {
       fs.writeFileSync(path.join(dir, 'lista'), this.version);
-      this.result = { ok: true, version: this.version };
+      this.result = { ok: true, version: this.version, ...(now && { kept: now }) };
       this.settings.set({ failed: null, update: null });
     } else {
       let r = null; try { r = JSON.parse(read('resultado')); } catch {}

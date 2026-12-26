@@ -66,6 +66,16 @@ async function prepare({ file, size, sha256, place, data, marks, version, from, 
   }
 }
 
+/** La versión anterior, si todavía hace falta: { path, left }. left es lo que no se pudo pasar a la nueva, o null si no se sabe. */
+function held(marks) {
+  const read = f => { try { return JSON.parse(fs.readFileSync(path.join(marks, f), 'utf8')); } catch { return null; } };
+  const job = read('trabajo.json'), previous = job?.staging && path.join(job.staging, 'anterior');
+  if (!previous || !fs.existsSync(previous)) return null;
+  if (!fs.existsSync(job.app)) return { path: previous, left: null }; // el ayudante murió a mitad del cambio: es la única copia
+  if (job.kind !== 'linux') return null;
+  const left = read('traslado')?.left;
+  return Array.isArray(left) ? (left.length ? { path: previous, left } : null) : { path: previous, left: null };
+}
 /** Borra lo que dejó una actualización, si su ayudante ya terminó. Devuelve si quedó limpio. */
 function tidy(marks) {
   const read = f => { try { return fs.readFileSync(path.join(marks, f), 'utf8'); } catch { return null; } };
@@ -73,9 +83,9 @@ function tidy(marks) {
   if (pid) try { process.kill(pid, 0); return false; } catch (e) { if (e.code === 'EPERM') return false; }
   try {
     const job = JSON.parse(read('trabajo.json')), result = JSON.parse(read('resultado')); // sin resultado: null
-    // Si no se pudo devolver la app anterior a su sitio, su copia es lo único que queda: no se borra.
-    if (job && !result?.kept && STAGING.test(path.basename(job.staging)) && path.dirname(job.staging) === path.dirname(job.app)) disk.rmSync(job.staging, { recursive: true, force: true, maxRetries: 3 });
+    // Si no se pudo devolver la app anterior a su sitio, o tiene archivos del usuario que no pasaron a la nueva, no se borra.
+    if (job && !result?.kept && !held(marks) && STAGING.test(path.basename(job.staging)) && path.dirname(job.staging) === path.dirname(job.app)) disk.rmSync(job.staging, { recursive: true, force: true, maxRetries: 3 });
   } catch {}
   try { fs.rmSync(marks, { recursive: true, force: true, maxRetries: 3 }); return true; } catch { return false; }
 }
-module.exports = { findPlace, prepare, tidy };
+module.exports = { findPlace, prepare, held, tidy };

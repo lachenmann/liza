@@ -40,16 +40,40 @@ function register({ from }) {
   try { execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion', '/d', from, '/f'], { stdio: 'ignore', windowsHide: true }); } catch {}
 }
 
-// En Linux la carpeta es del usuario: lo que haya agregado junto a la app se copia a la nueva antes de cambiar nada. Así está
-// cuando la nueva abre, y la anterior queda entera por si hay que volver.
-function carry(app, fresh) {
-  const own = new Set(fs.readdirSync(fresh));
-  for (const f of fs.readdirSync(app)) if (!own.has(f)) fs.cpSync(path.join(app, f), path.join(fresh, f), { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
+/**
+ * En Linux la carpeta es del usuario: lo que haya agregado, también dentro de las subcarpetas, se copia a la versión nueva.
+ * Se copia y no se mueve: la anterior queda entera, y volver atrás es solo devolverla a su sitio. Si un archivo está en las
+ * dos, vale el de la nueva. Devuelve lo que no se pudo copiar; sigue con lo demás.
+ */
+function carry(from, to, left = [], base = '') {
+  let list; try { list = fs.readdirSync(from); } catch { left.push(base || '.'); return left; }
+  for (const f of list) {
+    const a = path.join(from, f), b = path.join(to, f), rel = path.join(base, f);
+    try {
+      const s = fs.lstatSync(a), o = fs.lstatSync(b, { throwIfNoEntry: false });
+      if (s.isDirectory() && (!o || o.isDirectory())) {
+        if (!o) fs.mkdirSync(b);
+        carry(a, b, left, rel);
+        if (!o) fs.chmodSync(b, s.mode); // al final: podría ser de solo lectura
+      } else if (o) { if (s.isDirectory() || o.isDirectory()) left.push(rel); }
+      else if (s.isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(a), b);
+      else if (s.isFile()) {
+        try { fs.copyFileSync(a, b, fs.constants.COPYFILE_EXCL); } catch (e) { fs.rmSync(b, { force: true }); throw e; } // que no quede a medias
+        fs.utimesSync(b, s.atime, s.mtime);
+      } else left.push(rel);
+    } catch { left.push(rel); }
+  }
+  return left;
 }
 
 async function replace(job, tools, started) {
   if (job.kind === 'windows') return install(job, tools, started);
-  if (job.kind === 'linux') carry(job.app, job.fresh);
+  if (job.kind === 'linux') {
+    fs.accessSync(job.fresh);
+    job.left = carry(job.app, job.fresh);
+    // Antes de cambiar nada queda anotado cómo salió el traslado: sin esta nota completa, tidy no borra la versión anterior.
+    const note = path.join(job.marks, 'traslado'); fs.writeFileSync(`${note}.tmp`, JSON.stringify({ left: job.left })); fs.renameSync(`${note}.tmp`, note);
+  }
   started();
   await insist(() => fs.renameSync(job.app, job.previous));
   await insist(() => fs.renameSync(job.fresh, job.app));
@@ -127,7 +151,7 @@ async function swap(job, { launch = open, run: runner = run, register: registry 
     opened = true;
     why = await trial(job, at, tools);
   } catch (e) { why = opened ? e.message : `no se pudo reemplazar (${e.code || e.message})`; }
-  if (!why) return tell({ ok: true });
+  if (!why) return tell({ ok: true, ...(job.left?.length && { kept: true }) });
   fs.rmSync(at('prueba'), { force: true });
   const failed = [];
   if (touched) try { await undo(job, tools); } catch (e) { failed.push(`no se pudo devolver la app anterior a su sitio (${e.code || e.message}): está en ${job.previous}`); }

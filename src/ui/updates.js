@@ -20,6 +20,12 @@ function drawNotice(s) {
   if (s.phase === 'installing') return say(`Instalando ${NAME} ${u.version}…`, h('p.soft.small', {}, 'La app se cerrará y volverá a abrirse sola.'));
   if (s.phase === 'downloading') return say(`Descargando ${NAME} ${u.version}… ${Math.floor(s.progress * 100)} %`, h('div.bar', {}, h('i', { style: `width:${s.progress * 100}%` })), act('stop', 'Cancelar', 'updateCancel'));
   if (r && !r.ok) return say(`La versión ${r.version} no se instaló: ${r.why}`, h('p.soft.small', {}, r.failed ? `${r.failed.join('. ')}.` : `Sigues en la ${s.version}, con tus datos como estaban. Puedes instalarla a mano.`), close('Cerrar'), page);
+  if (r?.ok && r.kept) {
+    const { left, path } = r.kept, some = left?.slice(0, 5).join(', ');
+    return say(`${NAME} se actualizó a la ${r.version}, pero revisa tus archivos`, h('p.small', { style: 'overflow-wrap:anywhere' },
+      left ? `No se pudo pasar a la versión nueva: ${some}${left.length > 5 ? ` y ${left.length - 5} más` : ''}. ` : 'La actualización se interrumpió y no consta que se pasara todo lo que tenías en la carpeta de la app. ',
+      'No se borró nada: la carpeta anterior, completa, está en ', h('b', {}, path)), close('Cerrar'));
+  }
   if (r?.ok) return say(`${NAME} se actualizó a la ${r.version}.`, '', close('Cerrar'));
   if (!u || s.hidden) { box.hidden = true; return; }
   const news = h('ul', {}, u.notes.map(n => h('li', {}, n)));

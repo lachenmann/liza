@@ -66,7 +66,8 @@ let look = () => ({});
   const [one, two, three] = await Promise.all([build('90.0.1'), build('90.0.2'), build('90.0.3', breaks)]);
   const [, good, broken] = await Promise.all([P === 'win32' ? publish('90.0.1', one) : null, publish('90.0.2', two), publish('90.0.3', three)]);
 
-  // Instalar la primera
+  // Instalar la primera. En Linux, con archivos del usuario en la carpeta de la app.
+  const OWN = ['mi motor', path.join('resources', 'mis libros', 'libro.bin')];
   let app;
   if (P === 'win32') {
     app = path.join(process.env.LOCALAPPDATA, 'Programs', 'Liza');
@@ -79,10 +80,12 @@ let look = () => ({});
     fs.renameSync(path.join(one, 'Liza Chess.app'), app);
   } else {
     app = path.join(work, 'mi carpeta'); fs.renameSync(one, app);
-    fs.writeFileSync(path.join(app, 'mi motor'), 'del usuario');
+    fs.mkdirSync(path.join(app, 'resources', 'mis libros'));
+    for (const f of OWN) fs.writeFileSync(path.join(app, f), 'del usuario');
   }
   const exe = path.join(app, { darwin: 'Contents/MacOS/Liza Chess', win32: 'Liza.exe', linux: 'liza' }[P]);
   const installed = () => JSON.parse(asar.extractFile(path.join(app, P === 'darwin' ? 'Contents/Resources/app.asar' : 'resources/app.asar'), 'package.json')).version;
+  const own = () => { if (P === 'linux') for (const f of OWN) assert.equal(fs.readFileSync(path.join(app, f), 'utf8'), 'del usuario'); };
   const leftovers = () => fs.readdirSync(path.dirname(app)).filter(f => f.startsWith('.liza-'));
   look = () => { const dir = path.join(data, 'actualizacion'); let v; try { v = installed(); } catch (e) { v = e.code || e.message; } let args; try { args = JSON.parse(fs.readFileSync(path.join(dir, 'trabajo.json'), 'utf8')).args; } catch {} return { instalada: v, args, marcas: fs.existsSync(dir) && fs.readdirSync(dir), junto: leftovers().map(f => [f, ...fs.readdirSync(path.join(path.dirname(app), f))]) }; };
   const rows = () => { const db = new DatabaseSync(path.join(data, 'liza.db'), { readOnly: true }); try { return JSON.stringify([db.prepare('SELECT * FROM games ORDER BY id').all(), db.prepare('PRAGMA user_version').get()]); } finally { db.close(); } };
@@ -137,7 +140,7 @@ let look = () => ({});
   });
   assert.match(await notice(page), /se actualizó a la 90\.0\.2/);
   assert.equal(installed(), '90.0.2'); assert.equal(rows(), before, 'la base cambió');
-  if (P === 'linux') assert.equal(fs.readFileSync(path.join(app, 'mi motor'), 'utf8'), 'del usuario');
+  own();
   await until(() => !leftovers().length && !fs.existsSync(path.join(data, 'actualizacion')), 'limpiar lo que sobró', 40);
   assert.equal(fs.readdirSync(path.join(data, 'respaldos')).length, 1);
 
@@ -148,7 +151,7 @@ let look = () => ({});
   assert.deepEqual([s.result.version, s.result.failed], ['90.0.3', undefined]);
   assert.match(await notice(page), /90\.0\.3 no se instaló/);
   assert.equal(installed(), '90.0.2'); assert.equal(rows(), before, 'la base no se restauró');
-  assert.equal((await page.api('games', {})).total, 2);
+  assert.equal((await page.api('games', {})).total, 2); own();
   await until(() => !leftovers().length && !fs.existsSync(path.join(data, 'actualizacion')), 'limpiar lo que sobró', 40);
   assert.equal(fs.readdirSync(path.join(data, 'respaldos')).length, 2);
   if (P === 'win32') assert.match((await run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion'])).stdout, /90\.0\.2/);
