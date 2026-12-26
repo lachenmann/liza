@@ -246,8 +246,9 @@ test('jaque: se avisa en vivo y en el visor', async () => {
     ['5k2/8/8/8/8/8/8/4K2R w K - 0 1', 'e1g1', true], ['7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a7a8q', true], [undefined, 'f2f3 e7e5 g2g4 d8h4', true], [undefined, 'e2e4', false]];
   const L = createApi(path.join(tmp(), 'j.db'), () => {});
   for (const [fen, line, check] of cases) {
-    const opening = line.split(' '), seen = [];
-    const r = await playGame({ white: fake('random'), black: fake('random'), fen, opening, tc: clock, adj: {}, signal: AbortSignal.timeout(400), onUpdate: s => seen.push({ ...s }) });
+    const opening = line.split(' '), seen = [], ctl = new AbortController();
+    // El plazo corre desde el primer aviso: cuánto tarden en arrancar los motores no importa aquí.
+    const r = await playGame({ white: fake('random'), black: fake('random'), fen, opening, tc: clock, adj: {}, signal: ctl.signal, onUpdate: s => { if (!seen.length) setTimeout(() => ctl.abort(), 300); seen.push({ ...s }); } });
     assert.equal(seen[0].check, check, line);
     for (const s of seen) assert.equal(s.check, new Chess(s.fen).inCheck());
     const id = Number(L.db.run("INSERT INTO games(fen,status,moves) VALUES(?,'done',?)", fen ?? null, JSON.stringify(r?.moves ?? opening.map(u => ({ u })))).lastInsertRowid);

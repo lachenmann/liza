@@ -40,14 +40,14 @@ function watch(url) {
 }
 const SECRET = 'ruta-secreta-del-motor';
 // Un torneo de verdad, ya jugado, con motores cuya configuración no debe verse.
-async function played() {
+async function played({ modes = ['winner', 'loser'], games = 2, adj = true } = {}) {
   const dir = tmp(), file = path.join(dir, 'liza.db'), personal = path.join(dir, 'personal');
   const app = createApi(file, () => {}, { phone: { ...options, personal } });
   const exe = path.join(dir, `${SECRET}.js`);
   fs.copyFileSync(path.join(__dirname, 'fake-engine.js'), exe);
   fs.symlinkSync(path.join(__dirname, '..', 'node_modules'), path.join(dir, 'node_modules'), 'junction');
-  const ids = ['winner', 'loser'].map(m => app.db.saveEngine({ name: m, author: '', path: process.execPath, args: `"${exe}" ${m}`, options: { Hash: '77' }, available: [] }));
-  const id = app.api.createTournament({ name: 'Prueba', engines: ids, format: 'roundrobin', gamesPerPair: 2, tc: { type: 'movetime', ms: 50 }, concurrency: 2, openings: { source: 'builtin' }, adj: { draw: true, resign: true } });
+  const ids = modes.map(m => app.db.saveEngine({ name: m, author: '', path: process.execPath, args: `"${exe}" ${m}`, options: { Hash: '77' }, available: [] }));
+  const id = app.api.createTournament({ name: 'Prueba', engines: ids, format: 'roundrobin', gamesPerPair: games, tc: { type: 'movetime', ms: 50 }, concurrency: 2, openings: { source: 'builtin' }, adj: { draw: adj, resign: adj } });
   return { app, dir, file, personal, id };
 }
 
@@ -109,7 +109,8 @@ test('teléfono: nada sin clave, solo lectura, lista cerrada y sin datos de más
 });
 
 test('teléfono: en vivo, renovar la clave, reconectar y apagar', async t => {
-  const { app, id } = await played();
+  // Muchas partidas y sin adjudicar: tiene que haber juego hasta que se detenga, no milisegundos.
+  const { app, id } = await played({ modes: ['random', 'random'], games: 400, adj: false });
   t.after(() => app.close());
   const { url } = await app.api.phoneSet({ on: true });
   const a = watch(url);
@@ -128,8 +129,8 @@ test('teléfono: en vivo, renovar la clave, reconectar y apagar', async t => {
 
   // Reconectar: el primer mensaje trae todo de nuevo
   const b = watch(next);
-  await until(() => b.live().length, 'reconexión');
-  await app.runner.finished;
+  await until(() => b.live().some(e => e.set.some(s => s.san?.length)), 'reconexión');
+  await app.api.stopTournament();
   await until(() => b.live().at(-1).live.length === 0, 'fin de los puestos');
 
   // Apagado limpio: corta, libera el puerto y no deja el hilo
