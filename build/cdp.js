@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Alevi Peña
-// Para las pruebas: habla con la ventana principal de una app abierta con --remote-debugging-port.
+// Para las pruebas: habla con la ventana principal de una app abierta con --remote-debugging-port. port puede ser una función:
+// con el puerto 0, cada app elige uno libre y lo anota en DevToolsActivePort (ver build/probar-actualizacion.js).
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function connect(port, seconds = 60) {
   let last;
   for (const t = Date.now(); Date.now() - t < seconds * 1000; await wait(300)) {
     try {
-      const page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(p => p.type === 'page' && p.url.endsWith('index.html'));
+      const at = typeof port === 'function' ? port() : port;
+      const page = (await (await fetch(`http://127.0.0.1:${at}/json`, { signal: AbortSignal.timeout(3000) })).json()).find(p => p.type === 'page' && p.url.endsWith('index.html'));
       const ws = new WebSocket(page.webSocketDebuggerUrl);
       await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('sin conexión')); });
       const waiting = new Map(); let id = 0;

@@ -13,7 +13,12 @@ const { MANIFEST } = require('../src/core/update-source');
 const run = promisify(execFile), CI = process.env.GITHUB_ACTIONS === 'true', P = process.platform, target = `${P}-${process.arch}`;
 if (P === 'win32' && !CI) { console.error('En Windows solo se ejecuta en GitHub Actions.'); process.exit(1); }
 const [pack, makensis] = process.argv.slice(2).map(p => path.resolve(p));
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'liza-act-')), data = path.join(work, 'datos'), PORT = 9335;
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'liza-act-')), data = path.join(work, 'datos');
+// Cada app elige un puerto de depuración libre y lo anota en su carpeta de datos. Uno fijo no sirve: Chromium no marca ese
+// socket para cerrarlo al crear procesos, el ayudante lo hereda y la app que se reabre lo encuentra ocupado.
+const portFile = path.join(data, 'DevToolsActivePort');
+let last = null;
+const port = () => { try { last = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]); fs.rmSync(portFile); } catch {} if (!last) throw new Error('la app aún no abre su puerto'); return last; };
 const asarOf = P === 'darwin' ? 'Liza Chess.app/Contents/Resources/app.asar' : 'resources/app.asar';
 const until = async (f, what, seconds = 90) => { for (const t = Date.now(); Date.now() - t < seconds * 1000; await wait(500)) { const r = await f(); if (r) return r; } throw new Error(`no ocurrió: ${what}`); };
 
@@ -40,6 +45,11 @@ let look = () => ({});
     edit('package.json', s => JSON.stringify({ ...JSON.parse(s), version }));
     edit('src/core/update-source.js', () => `module.exports = { KEY: '${publicText(key)}', MANIFEST: '${MANIFEST}', RELEASES: '${base}', allowed: u => u.startsWith('${base}/') };\n`);
     edit('src/main.js', s => first + s);
+    // El ayudante de la primera se detiene con la app ya cerrada, para ver qué retiene mientras vive.
+    if (version === '90.0.1') edit('src/core/update-swap.js', s => {
+      const mark = '  let why = null, touched'; assert.ok(s.includes(mark));
+      return s.replace(mark, `  fs.writeFileSync(at('en-pausa'), ''); while (!fs.existsSync(at('seguir'))) await wait(100);\n${mark}`);
+    });
     await asar.createPackage(src, path.join(dir, asarOf));
     if (P === 'darwin') await run('codesign', ['--force', '--deep', '--sign', '-', path.join(dir, 'Liza Chess.app')]);
     return dir;
@@ -80,8 +90,10 @@ let look = () => ({});
   const press = (page, label) => page.run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(label)}).click()`);
 
   fs.mkdirSync(data); site.manifest = good;
-  spawn(exe, [`--remote-debugging-port=${PORT}`, ...(P === 'linux' ? ['--no-sandbox'] : [])], { env: { ...process.env, LIZA_DATA: data }, stdio: 'ignore', detached: true }).unref();
-  let page = await connect(PORT);
+  const open = () => spawn(exe, ['--remote-debugging-port=0', ...(P === 'linux' ? ['--no-sandbox'] : [])], { env: { ...process.env, LIZA_DATA: data }, stdio: 'ignore', detached: true }).unref();
+  const closed = p => until(async () => fetch(`http://127.0.0.1:${p}/json`, { signal: AbortSignal.timeout(2000) }).then(() => false, () => true), 'la app se cierra', 20);
+  open();
+  let page = await connect(port);
   assert.equal((await page.api('updates')).version, '90.0.1');
   const fake = path.join(__dirname, '..', 'test', 'fake-engine.js'), ids = [];
   for (const m of ['winner', 'loser']) ids.push((await page.api('addEngine', { path: process.execPath, args: `"${fake}" ${m}` })).id);
@@ -93,15 +105,36 @@ let look = () => ({});
   await until(async () => /90\.0\.2 está disponible/.test(await notice(page)), 'el aviso', 20);
   assert.match(await notice(page), /Novedad de la 90\.0\.2/);
   // Lo que hace la app desde que se pulsa el botón hasta que responde otra vez
-  const update = async (label, done) => {
-    const t0 = Date.now(); await press(page, 'Actualizar'); page.close();
+  const update = async (label, done, during = async () => {}) => {
+    const t0 = Date.now(); await press(page, 'Actualizar'); page.close(); await during();
     const s = await until(async () => {
-      try { const next = await connect(PORT, 5), s = await next.api('updates'); see({ version: s.version, phase: s.phase, error: s.error, result: s.result, ...look() }); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; see(`${e.message} ${JSON.stringify(look())}`); }
+      try { const next = await connect(port, 5), s = await next.api('updates'); see({ version: s.version, phase: s.phase, error: s.error, result: s.result, ...look() }); if (done(s)) { page = next; return s; } next.close(); if (s.error) throw Object.assign(new Error(s.error), { stop: true }); } catch (e) { if (e.stop) throw e; see(`${e.message} ${JSON.stringify(look())}`); }
     }, label);
     console.log(`${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     return s;
   };
-  await update('90.0.1 → 90.0.2', s => s.version === '90.0.2' && s.result);
+  // Con el teléfono encendido, para que haya un puerto abierto cuando nace el ayudante
+  const phone = Number(new URL((await page.api('phoneSet', { on: true })).url).port), marks = path.join(data, 'actualizacion');
+  await update('90.0.1 → 90.0.2', s => s.version === '90.0.2' && s.result, async () => {
+    const helper = Number(await until(() => fs.existsSync(path.join(marks, 'en-pausa')) && fs.readFileSync(path.join(marks, 'ayudante'), 'utf8'), 'el ayudante en pausa'));
+    // El puerto de depuración sí puede quedar tomado (no existe en uso normal): se anota, para saber dónde pasa.
+    const probe = require('node:net').createServer().listen(last, '127.0.0.1'), taken = await Promise.race([once(probe, 'listening').then(() => false), once(probe, 'error').then(() => true, () => true)]).catch(() => true);
+    if (!taken) probe.close();
+    console.log(`Puerto de depuración de la app cerrada: ${taken ? 'tomado por el ayudante' : 'libre'}`);
+    // liza.db: en Windows, renombrarla falla si alguien la tiene abierta
+    const db = path.join(data, 'liza.db'); fs.renameSync(db, `${db}.x`); fs.renameSync(`${db}.x`, db);
+    const d = new DatabaseSync(db); d.exec('BEGIN EXCLUSIVE; COMMIT'); d.close();
+    // La instancia única y el puerto del teléfono: la app abre y lo enciende en el mismo puerto
+    open();
+    const other = await connect(port), used = last;
+    assert.equal((await other.api('games', {})).total, 2);
+    assert.equal(Number(new URL((await other.api('phoneSet', { on: true })).url).port), phone, 'el puerto del teléfono sigue ocupado');
+    process.kill(helper, 0); // seguía vivo: la comprobación vale
+    other.run('window.close()').catch(() => {}); await closed(used);
+    console.log(`Con el ayudante vivo: instancia única, liza.db y puerto ${phone} libres`);
+    await wait(1500); // que terminen los procesos auxiliares
+    fs.writeFileSync(path.join(marks, 'seguir'), '');
+  });
   assert.match(await notice(page), /se actualizó a la 90\.0\.2/);
   assert.equal(installed(), '90.0.2'); assert.equal(rows(), before, 'la base cambió');
   if (P === 'linux') assert.equal(fs.readFileSync(path.join(app, 'mi motor'), 'utf8'), 'del usuario');
@@ -121,7 +154,7 @@ let look = () => ({});
   if (P === 'win32') assert.match((await run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion'])).stdout, /90\.0\.2/);
 
   page.run('window.close()').catch(() => {});
-  await until(async () => fetch(`http://127.0.0.1:${PORT}/json`).then(() => false, () => true), 'la app se cierra', 20);
+  await closed(last);
   server.close(); fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   console.log(`Correcto en ${target}: actualiza, conserva la base, y vuelve atrás con su base si la versión nueva no abre.`);
 })().then(() => process.exit(0), e => {
