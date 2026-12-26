@@ -3,7 +3,7 @@
 // El ayudante: un proceso aparte que cambia la app mientras está cerrada. Se copia fuera de ella antes de empezar, así que
 // solo usa módulos de Node. Cierra → reemplaza → abre → espera a que la versión nueva diga que funciona; si no, deshace.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process'), { createHash } = require('node:crypto');
 process.noAsar = true; // en Electron, app.asar debe tratarse como un archivo
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -18,26 +18,68 @@ function open({ kind, app, exe, args, env }) {
   const [file, list] = kind === 'mac' ? ['/usr/bin/open', ['-n', '-W', ...Object.entries(env).flatMap(([k, v]) => ['--env', `${k}=${v}`]), app, ...(args.length ? ['--args', ...args] : [])]] : [exe, args];
   return spawn(file, list, { detached: true, stdio: 'ignore', cwd: os.homedir(), env: clean });
 }
-async function install({ exe, installer }) {
-  await insist(() => { if (fs.existsSync(exe)) fs.closeSync(fs.openSync(exe, 'r+')); }, 120);
+// Windows no deja abrir para escritura un .exe en uso.
+function busy(exe) { try { fs.closeSync(fs.openSync(exe, 'r+')); return false; } catch (e) { return e.code !== 'ENOENT'; } }
+async function free(exe, ms) { for (const t = Date.now(); busy(exe); await wait(250)) if (Date.now() - t > ms) return false; return true; }
+
+/** Lanza el instalador. Llama a started cuando ya está corriendo: antes de eso, no pudo cambiar nada. */
+async function run({ installer }, started) {
   const child = spawn(installer, ['/S'], { stdio: 'ignore', cwd: os.tmpdir(), env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
-  const code = await new Promise((ok, no) => { const t = setTimeout(() => { child.kill(); no(new Error('el instalador no terminó')); }, 5 * 60000); child.on('error', no); child.on('exit', c => { clearTimeout(t); ok(c); }); });
+  child.on('spawn', started);
+  const code = await new Promise((ok, no) => { const t = setTimeout(() => { child.kill(); no(new Error('el instalador no terminó')); }, 5 * 60000); child.on('error', e => { clearTimeout(t); no(e); }); child.on('exit', c => { clearTimeout(t); ok(c); }); });
   if (code !== 0) throw new Error(`el instalador terminó con código ${code}`);
 }
+async function install(job, tools, started) {
+  if (!await free(job.exe, tools.patient)) throw new Error('Liza.exe seguía en uso');
+  // Pasó tiempo desde la descarga: se comprueba otra vez lo que se va a ejecutar.
+  const body = fs.readFileSync(job.installer);
+  if (body.length !== job.size || createHash('sha256').update(body).digest('hex') !== job.sha256) throw new Error('el instalador cambió después de comprobarlo');
+  await tools.run(job, started);
+}
+function register({ from }) {
+  try { execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion', '/d', from, '/f'], { stdio: 'ignore', windowsHide: true }); } catch {}
+}
 
-async function replace(job, tools) {
-  if (job.kind === 'windows') return tools.install(job);
+async function replace(job, tools, started) {
+  if (job.kind === 'windows') return install(job, tools, started);
+  started();
   await insist(() => fs.renameSync(job.app, job.previous));
   await insist(() => fs.renameSync(job.fresh, job.app));
 }
-// Vale desde cualquier punto en que se haya quedado el reemplazo.
-async function undo(job) {
+const same = (a, b) => { try { return fs.statSync(a).size === fs.statSync(b).size && fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
+/** Copia una carpeta sobre otra, archivo por archivo. Devuelve los que no se pudieron. */
+function overlay(from, to, left = []) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, f.name), b = path.join(to, f.name);
+    try { if (f.isDirectory()) overlay(a, b, left); else fs.copyFileSync(a, b); } catch (e) { if (f.isDirectory() || !same(a, b)) left.push(`${f.name}: ${e.code || e.message}`); }
+  }
+  return left;
+}
+// Lo que trajo la versión nueva y la anterior no tenía. Si algo no se puede borrar, no estorba.
+function prune(from, to) {
+  for (const f of fs.readdirSync(to, { withFileTypes: true })) {
+    const a = path.join(from, f.name), b = path.join(to, f.name);
+    try { if (!fs.existsSync(a)) fs.rmSync(b, { recursive: true, force: true }); else if (f.isDirectory()) prune(a, b); } catch {}
+  }
+}
+/**
+ * Devuelve la app anterior a su sitio, desde cualquier punto en que se haya quedado el reemplazo.
+ * En Windows nunca borra primero: con Liza.exe en uso, eso dejaría la app a medias. Copia encima, insiste con lo que falte
+ * y solo borra lo sobrante cuando Liza.exe está libre y la anterior ya está completa.
+ */
+async function undo(job, tools) {
   if (!fs.existsSync(job.previous)) return;
   if (job.kind === 'windows') {
-    await insist(() => fs.rmSync(job.app, { recursive: true, force: true }));
-    await insist(() => fs.cpSync(job.previous, job.app, { recursive: true, force: true }));
-    try { execFileSync('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Liza', '/v', 'DisplayVersion', '/d', job.from, '/f'], { stdio: 'ignore', windowsHide: true }); } catch {}
-    return;
+    let left;
+    for (const t = Date.now(); ; await wait(250)) {
+      const open = !await free(job.exe, 500);
+      left = overlay(job.previous, job.app);
+      if (!left.length && !open) { prune(job.previous, job.app); break; }
+      if (Date.now() - t > tools.patient) break;
+    }
+    if (left.length) throw new Error(`archivos en uso, ${left.slice(0, 3).join(', ')}`);
+    return tools.register(job);
   }
   if (fs.existsSync(job.app)) await insist(() => fs.renameSync(job.app, path.join(job.staging, 'fallida')));
   await insist(() => fs.renameSync(job.previous, job.app));
@@ -65,14 +107,14 @@ async function trial(job, at, { launch, patience }) {
   }
 }
 
-async function swap(job, { launch = open, install: installer = install, patience = 120000, quit = 60000 } = {}) {
-  const at = f => path.join(job.marks, f), tools = { launch, install: installer, patience };
+async function swap(job, { launch = open, run: runner = run, register: registry = register, patience = 120000, quit = 60000, patient = 30000 } = {}) {
+  const at = f => path.join(job.marks, f), tools = { launch, run: runner, register: registry, patience, patient };
   const tell = r => { fs.writeFileSync(at('resultado.tmp'), JSON.stringify({ version: job.version, from: job.from, ...r })); fs.renameSync(at('resultado.tmp'), at('resultado')); };
   fs.writeFileSync(at('ayudante'), String(process.pid));
   if (!await gone(job.pid, quit)) return tell({ ok: false, why: 'la app no se cerró' }); // no se tocó nada
-  let why = null, opened = false;
+  let why = null, touched = false, opened = false; // touched: el reemplazo empezó
   try {
-    await replace(job, tools);
+    await replace(job, tools, () => { touched = true; });
     fs.writeFileSync(at('prueba'), job.version);
     opened = true;
     why = await trial(job, at, tools);
@@ -85,7 +127,7 @@ async function swap(job, { launch = open, install: installer = install, patience
   }
   fs.rmSync(at('prueba'), { force: true });
   const failed = [];
-  try { await undo(job); } catch (e) { failed.push(`no se pudo devolver la app anterior a su sitio (${e.code || e.message}): está en ${job.previous}`); }
+  if (touched) try { await undo(job, tools); } catch (e) { failed.push(`no se pudo devolver la app anterior a su sitio (${e.code || e.message}): está en ${job.previous}`); }
   if (opened) try { await restore(job); } catch (e) { failed.push(`no se pudo restaurar la base (${e.code || e.message}): la copia está en ${job.copy}`); }
   tell({ ok: false, why, ...(failed.length && { kept: true, failed }) });
   launch(job).on('error', () => {}).unref();

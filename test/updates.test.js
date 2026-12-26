@@ -236,10 +236,73 @@ test('actualizar: si no se puede reemplazar, o la app no se cierra, todo queda i
   const g = fakeSwap('ok'); g.job.pid = process.pid;
   await swap(g.job, { ...g.tools, quit: 300 });
   assert.match(g.result().why, /no se cerró/); assert.match(g.read('app', 'main.js'), /'vieja /); assert.ok(!fs.existsSync(g.at('abiertas')));
-  // Instalador de Windows que falla a medias: la app vuelve desde su copia
-  const w = fakeSwap('ok'); fs.cpSync(w.job.app, w.job.previous, { recursive: true });
-  await swap({ ...w.job, kind: 'windows' }, { ...w.tools, install: async j => { fs.rmSync(path.join(j.app, 'main.js')); throw new Error('código 2'); } });
-  assert.match(w.result().why, /código 2/); assert.match(w.read('app', 'main.js'), /'vieja /);
+});
+
+// Reemplazo al estilo de Windows, con un Liza.exe que se puede ocupar: allí, corriéndolo de verdad; en los demás, sin permiso de escritura.
+const NODE = process.platform === 'win32';
+function fakeWindows(mode = 'ok') {
+  const f = fakeSwap(mode), exe = f.at('app', 'Liza.exe'), installer = f.at('instalador.exe'), body = Buffer.from('instalador comprobado');
+  fs.writeFileSync(exe, 'exe anterior'); fs.writeFileSync(installer, body);
+  fs.cpSync(f.job.app, f.job.previous, { recursive: true });
+  Object.assign(f.job, { kind: 'windows', exe, installer, size: body.length, sha256: createHash('sha256').update(body).digest('hex') });
+  let user = null; const log = [];
+  f.occupy = async () => {
+    if (!NODE) return fs.chmodSync(exe, 0o444);
+    fs.copyFileSync(process.execPath, exe); user = spawn(exe, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }); await once(user, 'spawn'); await wait(300);
+  };
+  f.release = async () => { if (!NODE) return fs.chmodSync(exe, 0o644); if (user && user.exitCode === null && user.signalCode === null) { user.kill(); await once(user, 'exit'); } };
+  // Lo que hace el instalador: borra lo anterior y deja lo nuevo
+  f.files = j => { fs.rmSync(path.join(j.app, 'del usuario.txt')); fs.writeFileSync(path.join(j.app, 'main.js'), fs.readFileSync(path.join(j.fresh, 'main.js'))); fs.writeFileSync(path.join(j.app, 'nuevo.dll'), 'x'); fs.writeFileSync(exe, 'exe nuevo, más largo'); };
+  f.log = log; f.tools = { ...f.tools, patient: 800, register: j => log.push(`registro ${j.from}`), run: async (j, started) => { started(); log.push('instalador'); f.files(j); } };
+  f.intact = () => { assert.match(f.read('app', 'main.js'), /'vieja /); assert.equal(f.read('app', 'del usuario.txt'), 'mío'); };
+  f.reopened = n => until(() => fs.existsSync(f.at('abiertas')) && f.read('abiertas') === n, 'se reabre la anterior');
+  return f;
+}
+test('actualizar en Windows: con Liza.exe en uso, el instalador no se ejecuta y no se deshace nada', async t => {
+  const f = fakeWindows(); t.after(() => f.release());
+  await f.occupy();
+  const before = fs.readdirSync(f.job.app).map(n => [n, fs.statSync(path.join(f.job.app, n)).mtimeMs]);
+  await swap(f.job, f.tools);
+  assert.match(f.result().why, /en uso/); assert.equal(f.result().failed, undefined);
+  assert.deepEqual(f.log, []); f.intact();
+  assert.deepEqual(fs.readdirSync(f.job.app).map(n => [n, fs.statSync(path.join(f.job.app, n)).mtimeMs]), before, 'no se tocó ningún archivo');
+  assert.equal(f.read('datos', 'liza.db'), 'original'); await f.reopened('vieja ');
+});
+test('actualizar en Windows: un instalador cambiado o que no arranca no toca la app', async () => {
+  const f = fakeWindows(); fs.writeFileSync(f.job.installer, 'instalador comprobadX');
+  await swap(f.job, f.tools);
+  assert.match(f.result().why, /cambió después/); assert.deepEqual(f.log, []); f.intact();
+  // Este sí es el esperado, pero no es un programa: se usa el lanzador de verdad
+  const g = fakeWindows(), { run, ...tools } = g.tools;
+  await swap(g.job, tools);
+  assert.match(g.result().why, /no se pudo reemplazar/); assert.deepEqual(g.log, []); g.intact();
+});
+test('actualizar en Windows: vuelve atrás si el instalador falla o la nueva no abre', async () => {
+  const f = fakeWindows(); f.tools.run = async (j, started) => { started(); fs.rmSync(path.join(j.app, 'main.js')); throw new Error('código 2'); };
+  await swap(f.job, f.tools);
+  assert.match(f.result().why, /código 2/); assert.deepEqual(f.log, ['registro 1']); f.intact();
+  const g = fakeWindows('crash');
+  await swap(g.job, g.tools);
+  assert.match(g.result().why, /se cerró/); assert.equal(g.result().kept, undefined); g.intact();
+  assert.equal(g.read('app', 'Liza.exe'), 'exe anterior'); assert.ok(!fs.existsSync(g.at('app', 'nuevo.dll')), 'no queda nada de la nueva');
+  assert.equal(g.read('datos', 'liza.db'), 'original'); await g.reopened('nueva vieja ');
+});
+test('actualizar en Windows: Liza.exe ocupado durante la vuelta atrás', async t => {
+  // Se libera a tiempo: queda como si nada
+  const f = fakeWindows(); t.after(() => f.release()); f.tools.patient = 8000;
+  f.tools.run = async (j, started) => { started(); f.files(j); await f.occupy(); setTimeout(() => f.release(), 1500); throw new Error('código 2'); };
+  await swap(f.job, f.tools);
+  assert.equal(f.result().kept, undefined); f.intact();
+  assert.equal(f.read('app', 'Liza.exe'), 'exe anterior'); assert.ok(!fs.existsSync(f.at('app', 'nuevo.dll')));
+  // No se libera: vuelve todo lo demás, no se borra nada y la copia anterior se conserva
+  const g = fakeWindows(); t.after(() => g.release());
+  g.tools.run = async (j, started) => { started(); g.files(j); await g.occupy(); throw new Error('código 2'); };
+  await swap(g.job, g.tools);
+  assert.equal(g.result().kept, true); assert.match(g.result().failed[0], /Liza\.exe/); assert.ok(g.result().failed[0].includes(g.job.previous));
+  g.intact(); assert.ok(fs.existsSync(g.at('app', 'Liza.exe'))); assert.ok(fs.existsSync(g.at('app', 'nuevo.dll')), 'con el .exe en uso no se borra');
+  assert.deepEqual(g.log, []);
+  fs.rmSync(path.join(g.job.marks, 'ayudante')); assert.equal(tidy(g.job.marks), true);
+  assert.equal(g.read('.liza-abc123', 'anterior', 'Liza.exe'), 'exe anterior');
 });
 test('actualizar: una consulta en curso no impide limpiar lo que dejó la actualización', async t => {
   const { U, dir } = await setup(t, { site: { reply: () => {} } }); // el servidor nunca contesta

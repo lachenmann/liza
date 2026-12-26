@@ -28,7 +28,7 @@ function findPlace({ platform, exe, packaged, env = process.env }) {
 
 const STAGING = /^\.liza-\w{6}$/;
 /** Todo se prepara en una carpeta junto a la app: en el mismo disco, cambiar una por otra es solo renombrar. */
-async function prepare({ file, place, data, marks, version, from, args }) {
+async function prepare({ file, size, sha256, place, data, marks, version, from, args }) {
   const { kind, app, parent, exe } = place;
   const staging = fs.mkdtempSync(path.join(parent, '.liza-')), previous = path.join(staging, 'anterior');
   const discard = () => { try { disk.rmSync(staging, { recursive: true, force: true }); } catch {} };
@@ -52,7 +52,7 @@ async function prepare({ file, place, data, marks, version, from, args }) {
       discard,
       // Arranca el ayudante, que espera a que esta app se cierre.
       async launch(copy) {
-        fs.writeFileSync(job, JSON.stringify({ kind, pid: process.pid, app, exe, args, fresh, previous, staging, marks, installer: kind === 'windows' ? file : null,
+        fs.writeFileSync(job, JSON.stringify({ kind, pid: process.pid, app, exe, args, fresh, previous, staging, marks, installer: kind === 'windows' ? file : null, size, sha256,
           db: path.join(data, 'liza.db'), copy, version, from, env: process.env.LIZA_DATA ? { LIZA_DATA: process.env.LIZA_DATA } : {} }));
         const runner = kind === 'windows' ? path.join(previous, path.basename(exe)) : exe;
         const child = spawn(runner, [helper, job], { detached: true, stdio: 'ignore', windowsHide: true, cwd: os.tmpdir(), env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });

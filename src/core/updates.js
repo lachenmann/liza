@@ -117,7 +117,7 @@ class Updates {
       signal.throwIfAborted();
       // Desde aquí no puede empezar un torneo (ver startTournament en api.js).
       this._set({ phase: 'installing' });
-      ready = await this.install({ file, place, data: this.data, marks: dir, version: m.version, from: this.version, args: this.where.args || [] });
+      ready = await this.install({ file, size: f.size, sha256: f.sha256, place, data: this.data, marks: dir, version: m.version, from: this.version, args: this.where.args || [] });
       const copy = await this._backup();
       if (this.closed) throw new Error('Liza Chess se cerró antes de actualizar.');
       await ready.launch(copy);
