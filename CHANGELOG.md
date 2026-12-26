@@ -2,6 +2,10 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones según [SemVer](https://semver.org/lang/es/).
 
+## 0.6.0 - sin publicar
+
+- La app pasa a llamarse **Liza Chess**. Los datos siguen en la misma carpeta, «Liza»: tus torneos, partidas, piezas y sonidos aparecen como estaban. En Windows, el instalador cambia los accesos directos antiguos por los nuevos, y no crea uno en el escritorio si no lo tenías.
+
 ## 0.5.0 - 2026-12-25
 
 - Reconoce la apertura por la posición, aunque se llegue por otro orden de jugadas, y la afina en vivo: en los tableros, el visor y la lista de partidas. Nombres en español, con código ECO. También afina los nombres de las aperturas incluidas y de los temas; los que vienen de un archivo no se tocan.

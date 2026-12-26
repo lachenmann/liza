@@ -17,7 +17,7 @@ window.liza.on(e => {
   else if (e.type === 'follow') call('live').then(sync);
 });
 $('#view').append(slot.card.el, wait, h('div.ctl', {},
-  h('button', { type: 'button', 'aria-label': 'Volver a Liza', title: 'Volver a Liza', onclick: () => call('showMain') }, '↗'),
+  h('button', { type: 'button', 'aria-label': 'Volver a Liza Chess', title: 'Volver a Liza Chess', onclick: () => call('showMain') }, '↗'),
   h('button', { type: 'button', 'aria-label': 'Cerrar el mini tablero', title: 'Cerrar', onclick: () => call('closeMini') }, '✕')));
 setInterval(() => slot.card.tick(), 100);
 call('miniReady').then(() => call('live')).then(sync);

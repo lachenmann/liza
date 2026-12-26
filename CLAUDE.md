@@ -1,4 +1,4 @@
-# Liza: reglas permanentes
+# Liza Chess: reglas permanentes
 
 App de escritorio para torneos de motores UCI (macOS, Windows, Linux). Dueño: Alevi Peña (`lachenmann`).
 
@@ -24,7 +24,7 @@ Electron, JavaScript sin framework ni compilación. Única dependencia de ejecuc
 - Las partidas interrumpidas vuelven a `pending`. Borrar un torneo no borra sus partidas.
 - «Ver en el teléfono» (`src/core/phone*.js`): solo lectura, apagado por defecto, en la IP local elegida y nunca en todas las interfaces, con clave en la dirección y comprobación de `Host`. Archivos y campos por lista cerrada: no agregar rutas que cambien algo ni enviar filas enteras de la base. Corre en un hilo aparte para no estorbar los relojes.
 - Evaluaciones siempre desde el punto de vista de las blancas.
-- `appBundleId` `cl.liza.app` y nombre `Liza`: no cambiarlos (de ahí sale la carpeta de datos).
+- Nombre visible: «Liza Chess», con espacio y sin guion; en nombres de archivo, `Liza-Chess-…`. Por dentro sigue siendo «Liza» y no se cambia: la carpeta de datos `Liza` (fijada en `src/main.js` antes del bloqueo de instancia única), `liza.db`, `personal/`, `LIZA_DATA`, `liza://`, `appBundleId` `cl.liza.app`, y en Windows `Liza.exe`, `%LOCALAPPDATA%\Programs\Liza` y su clave del registro.
 
 ## Pruebas
 `LIZA_DATA=/ruta` cambia la carpeta de datos. **Usarla en toda prueba** para no tocar la base real de Alevi.

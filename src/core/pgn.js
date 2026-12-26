@@ -18,7 +18,7 @@ function toPgn(g) {
   const date = g.started ? new Date(g.started) : null;
   const pad = n => String(n).padStart(2, '0');
   const tags = [
-    ['Event', g.tournament_name || '?'], ['Site', 'Liza'],
+    ['Event', g.tournament_name || '?'], ['Site', 'Liza Chess'],
     ['Date', date ? `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}` : '????.??.??'],
     ['Round', g.round ?? '?'], ['White', g.white_name], ['Black', g.black_name], ['Result', g.result || '*'],
     ['TimeControl', tcTag(g.tc)],

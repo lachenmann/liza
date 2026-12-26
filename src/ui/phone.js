@@ -33,7 +33,7 @@ Object.assign(Sound, {
 });
 
 // ---------- conexión: se rehace sola; con la pantalla apagada no se pide nada
-const GONE = 'Esta dirección ya no sirve. Vuelve a escanear el código QR en Liza.';
+const GONE = 'Esta dirección ya no sirve. Vuelve a escanear el código QR en Liza Chess.';
 const link = { es: null, up: false, dead: false, heard: 0, timer: null, skew: Infinity };
 function say(text) { notice.textContent = text || ''; notice.hidden = !text; resize(); }
 function drop() { link.es?.close(); link.es = null; link.up = false; clearTimeout(link.timer); }
@@ -61,7 +61,7 @@ function connect() {
 }
 async function lost() {
   drop();
-  say('Sin conexión con Liza. Reconectando…');
+  say('Sin conexión con Liza Chess. Reconectando…');
   // Distingue un corte, que se arregla solo, de una clave renovada, que no.
   try {
     const r = await fetch('datos/torneos', { signal: AbortSignal.timeout?.(4000) });
@@ -118,7 +118,7 @@ function drawDeck() {
   if (dots.children.length !== (ks.length > 1 ? ks.length : 0)) dots.replaceChildren(...(ks.length > 1 ? ks.map((_, i) => h('button', { type: 'button', 'aria-label': `Tablero ${i + 1} de ${ks.length}`, onclick: () => jump(order()[i]) })) : []));
   [...dots.children].forEach((d, i) => { d.classList.toggle('on', ks[i] === shown); d.setAttribute('aria-current', String(ks[i] === shown)); });
   dots.hidden = ks.length < 2; deck.hidden = !ks.length; idle.hidden = !!ks.length;
-  idle.replaceChildren(h('b', {}, 'No hay partidas en juego'), 'Cuando empiece un torneo en Liza, aparecerá aquí.');
+  idle.replaceChildren(h('b', {}, 'No hay partidas en juego'), 'Cuando empiece un torneo en Liza Chess, aparecerá aquí.');
 }
 deck.addEventListener('scroll', () => {
   const k = order()[Math.round(deck.scrollLeft / Math.max(1, deck.clientWidth))];
@@ -216,7 +216,7 @@ function drawTop() {
   const sound = h('button', { type: 'button', 'aria-pressed': String(Sound.on), 'aria-label': 'Sonido', onclick: () => { Sound.toggle(); drawTop(); } }, Sound.on ? 'Sonido: sí' : 'Sonido: no');
   if (tab === 'partida') return $('#top').replaceChildren(h('button', { type: 'button', onclick: () => { location.hash = 'partidas'; } }, '‹ Volver'), h('span.t'), sound);
   const running = tournaments.find(x => x.status === 'running');
-  const title = tab === 'vivo' || tournaments.length < 2 ? h('span.t', {}, (tab === 'vivo' ? running?.name : t?.name) || 'Liza')
+  const title = tab === 'vivo' || tournaments.length < 2 ? h('span.t', {}, (tab === 'vivo' ? running?.name : t?.name) || 'Liza Chess')
     : h('select', { 'aria-label': 'Torneo', onchange: e => { tid = +e.target.value; picked = true; view.scrollTop = 0; refresh(); } }, tournaments.map(x => h('option', { value: String(x.id), selected: x.id === tid }, x.name)));
   $('#top').replaceChildren(title, sound);
 }

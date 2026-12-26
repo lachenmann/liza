@@ -7,7 +7,9 @@ const { createApi } = require('./core/api');
 const { toPgn } = require('./core/pgn');
 const { place, heightFor, MIN, WIDTH, HEIGHT } = require('./core/placement');
 
-if (process.env.LIZA_DATA) app.setPath('userData', process.env.LIZA_DATA);
+// La carpeta de datos se llama «Liza» aunque la app se muestre como «Liza Chess»: así cada versión encuentra la base de la
+// anterior. Va antes del bloqueo de instancia única, que vive en esa misma carpeta.
+app.setPath('userData', process.env.LIZA_DATA || path.join(app.getPath('appData'), 'Liza'));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 // Piezas y sonidos: liza://recursos/piezas/wK.svg, liza://recursos/sonidos/Move.mp3.
@@ -94,7 +96,7 @@ function createMini() {
   try { saved = JSON.parse(fs.readFileSync(miniFile(), 'utf8')); } catch {}
   const mac = process.platform === 'darwin', bounds = place(saved, areas());
   const w = mini = new BrowserWindow({
-    ...bounds, minWidth: MIN, minHeight: heightFor(MIN), title: 'Liza: mini tablero', show: false,
+    ...bounds, minWidth: MIN, minHeight: heightFor(MIN), title: 'Liza Chess: mini tablero', show: false,
     frame: false, alwaysOnTop: true, skipTaskbar: true, maximizable: false, minimizable: false, fullscreenable: false,
     ...(mac ? { type: 'panel' } : {}), // un panel puede verse sobre las apps a pantalla completa
     icon: path.join(__dirname, 'ui', 'icon.png'),
@@ -122,7 +124,7 @@ function createMini() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1240, height: 820, minWidth: 900, minHeight: 600, title: 'Liza', show: false,
+    width: 1240, height: 820, minWidth: 900, minHeight: 600, title: 'Liza Chess', show: false,
     icon: path.join(__dirname, 'ui', 'icon.png'),
     webPreferences,
   });
@@ -148,7 +150,7 @@ app.whenReady().then(() => {
   protocol.handle('liza', serveResource);
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
   try { core = createApi(path.join(app.getPath('userData'), 'liza.db'), emit, { phone: { personal: path.join(app.getPath('userData'), 'personal') } }); }
-  catch (e) { dialog.showErrorBox('Liza no pudo abrir la base de datos', e.message); closing = true; return app.quit(); }
+  catch (e) { dialog.showErrorBox('Liza Chess no pudo abrir la base de datos', e.message); closing = true; return app.quit(); }
   Menu.setApplicationMenu(process.platform === 'darwin'
     ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]) : null);
   createWindow();

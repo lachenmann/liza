@@ -27,7 +27,7 @@ const AGPL = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0';
   const same = { 'LICENSE': 'LICENSE', 'CREDITOS.md': 'CREDITOS.md', 'LICENSE.chess.js.txt': 'node_modules/chess.js/LICENSE' };
   const agpl = 'LICENSE.AGPL-3.0.txt';
   const marks = { 'LICENSE.electron.txt': 'Electron contributors', 'LICENSES.chromium.html': 'The Chromium Authors' };
-  for (const base of files.includes('Liza.app') ? ['', 'Liza.app/Contents/Resources/licencias'] : ['']) {
+  for (const base of files.includes('Liza Chess.app') ? ['', 'Liza Chess.app/Contents/Resources/licencias'] : ['']) {
     const read = name => fs.readFileSync(path.join(dir, base, name));
     for (const [name, source] of Object.entries(same)) assert.ok(read(name).equals(fs.readFileSync(path.join(root, source))), `${base}/${name} no coincide con el original`);
     const text = read(agpl).toString('utf8').replaceAll('\r\n', '\n');
@@ -36,5 +36,5 @@ const AGPL = '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0';
   }
   const { version } = JSON.parse(asar.extractFile(archive, 'package.json'));
   assert.equal(version, require('../package.json').version);
-  console.log(`Correcto: Liza ${version}, ${files.length} archivos y ${inside.length} en app.asar; licencias completas, sin personal/.`);
+  console.log(`Correcto: Liza Chess ${version}, ${files.length} archivos y ${inside.length} en app.asar; licencias completas, sin personal/.`);
 })().catch(e => { console.error(e.message); process.exit(1); });

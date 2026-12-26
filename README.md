@@ -1,4 +1,4 @@
-# Liza
+# Liza Chess
 
 Torneos de motores de ajedrez para macOS, Windows y Linux. Nada más.
 
@@ -42,20 +42,20 @@ No incluye: Chess960, tablas de finales, formato suizo, *pondering* ni motores W
 Botón «Ver en el teléfono» → encender → escanear el código QR con la cámara. Se ven las partidas en vivo, la tabla y las partidas terminadas, jugada a jugada.
 
 - Solo se puede mirar: desde el teléfono no se puede iniciar, pausar ni borrar nada, y no se muestran rutas ni la configuración de los motores.
-- Viene apagado, y se apaga al cerrar Liza. Escucha solo en la dirección de tu red local que elijas; no usa internet.
-- La dirección lleva una clave al azar, distinta cada vez que abres Liza. «Renovar clave» la cambia y desconecta a quien esté mirando.
+- Viene apagado, y se apaga al cerrar Liza Chess. Escucha solo en la dirección de tu red local que elijas; no usa internet.
+- La dirección lleva una clave al azar, distinta cada vez que abres Liza Chess. «Renovar clave» la cambia y desconecta a quien esté mirando.
 - La conexión no va cifrada (HTTP): úsala en tu red, no en una wifi pública.
-- Si el teléfono no conecta, revisa que esté en la misma red, que no sea una red de invitados y que el cortafuegos del equipo permita a Liza recibir conexiones en redes privadas.
+- Si el teléfono no conecta, revisa que esté en la misma red, que no sea una red de invitados y que el cortafuegos del equipo permita a Liza Chess recibir conexiones en redes privadas.
 
 ## Licencia y créditos
 
-Liza es software libre, bajo la GNU GPL, versión 3 o posterior ([`LICENSE`](LICENSE)). Piezas, sonidos y dependencias: [`CREDITOS.md`](CREDITOS.md).
+Liza Chess es software libre, bajo la GNU GPL, versión 3 o posterior ([`LICENSE`](LICENSE)). Piezas, sonidos y dependencias: [`CREDITOS.md`](CREDITOS.md).
 
 Para usar tus propias piezas o sonidos, ponlos en una carpeta `personal/` junto a `liza.db` (detalles en `CREDITOS.md`).
 
 ## Dónde están los datos
 
-Un solo archivo SQLite, `liza.db`. El botón «Base de datos» abre su carpeta. Para respaldarlo, cierra la app y cópialo.
+Un solo archivo SQLite, `liza.db`, en la carpeta «Liza» de los datos de tu usuario. El botón «Base de datos» la abre. Para respaldarlo, cierra la app y cópialo.
 No lo sincronices entre dos equipos con la app abierta.
 
 ## Estructura
@@ -82,18 +82,18 @@ No lo sincronices entre dos equipos con la app abierta.
 
 ## Si algo no abre
 
-- **macOS**: cierra Liza si está abierta. Luego, en la Terminal:
+- **macOS**: cierra Liza Chess si está abierta. Luego, en la Terminal:
 
       mkdir -p /tmp/liza && cd /tmp/liza
-      tar -xzf ~/Downloads/Liza-darwin-arm64.tar.gz   # o descomprime el .zip aquí
-      cd Liza-darwin-arm64
-      xattr -cr Liza.app
-      rm -rf /Applications/Liza.app                  # borra la versión anterior
-      mv Liza.app /Applications/
+      tar -xzf ~/Downloads/Liza-Chess-darwin-arm64.tar.gz   # o descomprime el .zip aquí
+      cd Liza-Chess-darwin-arm64
+      xattr -cr "Liza Chess.app"
+      rm -rf /Applications/Liza.app "/Applications/Liza Chess.app"   # borra la versión anterior
+      mv "Liza Chess.app" /Applications/
 
-  Hay que borrar la anterior: si sigue ahí, `mv` mete la nueva dentro de ella. Tus torneos y partidas no se tocan: están en otra carpeta, `~/Library/Application Support/Liza`.
+  Hay que borrar la anterior, que hasta la 0.5.0 se llamaba `Liza.app`: si ya hay una con el mismo nombre, `mv` mete la nueva dentro de ella. Tus torneos y partidas no se tocan: están en otra carpeta, `~/Library/Application Support/Liza`.
 
-  El paquete que genera GitHub ya viene firmado (firma local, sin certificado de Apple) y le basta con `xattr -cr`. Si lo empaquetaste desde Windows o Linux, fírmalo después de ese paso: `codesign --force --deep --sign - Liza.app`.
+  El paquete que genera GitHub ya viene firmado (firma local, sin certificado de Apple) y le basta con `xattr -cr`. Si lo empaquetaste desde Windows o Linux, fírmalo después de ese paso: `codesign --force --deep --sign - "Liza Chess.app"`.
 
   Descomprímela primero en una carpeta temporal: descomprimirla directamente en `/Applications` con `ditto` falla. Los motores descargados pueden necesitar `xattr -c archivo`.
 - **Windows** SmartScreen: «Más información» → «Ejecutar de todas formas».

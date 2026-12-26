@@ -20,7 +20,7 @@ async function go(name, arg) {
   route = [name, arg];
   const mine = ++token;
   const tab = { tournament: 'tournaments', create: 'tournaments', game: 'games', engine: 'engines' }[name] || name;
-  $('#nav').replaceChildren(h('div.brand', {}, 'Liza'),
+  $('#nav').replaceChildren(h('div.brand', {}, 'Liza Chess'),
     ...TABS.map(([k, l]) => h('button', { class: k === tab ? 'on' : '', 'aria-current': k === tab ? 'page' : null, onclick: () => go(k) }, l)),
     h('div.sp'), h('button.small', { id: 'phone', onclick: phoneDialog, title: 'Mirar los torneos desde el teléfono, en la misma red wifi' }, 'Ver en el teléfono'), h('button.small', { 'aria-pressed': String(Sound.on), title: 'Sonido de las jugadas', onclick: e => { Sound.toggle(); e.currentTarget.textContent = `Sonido: ${Sound.on ? 'sí' : 'no'}`; e.currentTarget.setAttribute('aria-pressed', String(Sound.on)); } }, `Sonido: ${Sound.on ? 'sí' : 'no'}`), h('button.small', { onclick: () => call('openData'), title: 'Abre la carpeta con el archivo liza.db' }, 'Base de datos'));
   phoneMark();
@@ -55,7 +55,7 @@ function phoneDialog() {
         h('p.soft.small', { role: 'status' }, s.watching ? `${s.watching} ${s.watching === 1 ? 'teléfono mirando' : 'teléfonos mirando'}.` : 'Escanea el código con la cámara del teléfono, conectado a la misma red wifi.'),
         h('div.row', {}, btn('Copiar dirección', async () => { await call('copy', s.url); toast('Dirección copiada.', 1500); }, '', { 'data-k': 'copy' }), btn('Renovar clave', () => act(() => call('phoneRenew')), '', { 'data-k': 'key', title: 'La dirección anterior deja de servir y se desconecta a quien esté mirando' })),
       ] : [h('p.soft', {}, s.addresses.length ? 'Muestra las partidas en vivo, la tabla y las partidas terminadas en el navegador del teléfono, sin instalar nada. Solo se puede mirar.' : 'Este equipo no está conectado a una red local.')]),
-      h('p.soft.small', {}, 'Quien tenga la dirección puede mirar mientras esté encendido. La conexión no va cifrada: úsala solo en una red de confianza. Se apaga al cerrar Liza.'));
+      h('p.soft.small', {}, 'Quien tenga la dirección puede mirar mientras esté encendido. La conexión no va cifrada: úsala solo en una red de confianza. Se apaga al cerrar Liza Chess.'));
     if (focus) $(`[data-k="${focus}"]`, box)?.focus();
   };
   drawPhone = draw;
@@ -293,7 +293,7 @@ function gamesTable(games, withTournament) {
 const gf = { text: '', result: '', limit: 100 };
 VIEWS.games = async (el, _, alive) => {
   const body = h('div'), count = h('span.soft');
-  const exp = btn('Exportar PGN', async () => { const n = await call('exportPgn', { ...gf }, 'Partidas de Liza'); if (n) toast(`${n} partidas exportadas.`); });
+  const exp = btn('Exportar PGN', async () => { const n = await call('exportPgn', { ...gf }, 'Partidas de Liza Chess'); if (n) toast(`${n} partidas exportadas.`); });
   let seq = 0;
   const draw = async () => {
     const mine = ++seq, r = await call('games', gf);
@@ -428,7 +428,7 @@ VIEWS.engines = async (el, _, alive) => {
     const label = e => { const o = Object.entries(e.options); return o.length ? o.map(([k, v]) => `${k} = ${v === '' ? 'vacío' : v}`).join(', ') : 'Por defecto'; };
     el.replaceChildren(h('div.head', {}, h('h1.grow', {}, 'Motores'), add), es.length
       ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Nombre'), h('th', {}, 'Autor'), h('th', {}, 'Opciones'))), h('tbody', {}, es.map(e => rowLink(() => go('engine', e.id), [h('td', {}, e.name), h('td.soft.small', {}, e.author), h('td.soft.small', {}, label(e))]))))
-      : h('div.empty', {}, h('b', {}, 'Agrega tu primer motor'), 'Elige el ejecutable de cualquier motor UCI: Stockfish, Leela, Berserk, el tuyo. Liza le pregunta su nombre y sus opciones.'));
+      : h('div.empty', {}, h('b', {}, 'Agrega tu primer motor'), 'Elige el ejecutable de cualquier motor UCI: Stockfish, Leela, Berserk, el tuyo. Liza Chess le pregunta su nombre y sus opciones.'));
   };
   await draw();
 };
