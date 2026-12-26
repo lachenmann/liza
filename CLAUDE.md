@@ -22,7 +22,7 @@ Electron, JavaScript sin framework ni compilación. Única dependencia de ejecuc
 - El torneo guarda una copia de la configuración de los motores al crearse.
 - Si un motor no arranca, el torneo se pausa; si se cae a mitad de partida, pierde.
 - Las partidas interrumpidas vuelven a `pending`. Borrar un torneo no borra sus partidas.
-- «Ver en el teléfono» (`src/core/phone*.js`): solo lectura, apagado por defecto, en la IP local elegida y nunca en todas las interfaces, con clave en la dirección y comprobación de `Host`. Archivos y campos por lista cerrada: no agregar rutas que cambien algo ni enviar filas enteras de la base. Corre en un hilo aparte para no estorbar los relojes.
+- «Ver en el teléfono» (`src/core/phone*.js`): solo lectura, apagado por defecto, en la IP local elegida y nunca en todas las interfaces, con clave en la dirección y comprobación de `Host`. Archivos y campos por lista cerrada: no agregar rutas que cambien algo ni enviar filas enteras de la base. Corre en un hilo aparte para no estorbar los relojes. La red propuesta sale de `network.js` (ruta de salida, sin enviar nada); la app nunca cambia el cortafuegos.
 - Evaluaciones siempre desde el punto de vista de las blancas.
 - Nombre visible: «Liza Chess», con espacio y sin guion; en nombres de archivo, `Liza-Chess-…`. Por dentro sigue siendo «Liza» y no se cambia: la carpeta de datos `Liza` (fijada en `src/main.js` antes del bloqueo de instancia única), `liza.db`, `personal/`, `LIZA_DATA`, `liza://`, `appBundleId` `cl.liza.app`, y en Windows `Liza.exe`, `%LOCALAPPDATA%\Programs\Liza` y su clave del registro.
 

@@ -48,11 +48,15 @@ function phoneDialog() {
     box.replaceChildren(h('div.row', {}, h('h1.grow', {}, 'Ver en el teléfono'), btn('Cerrar', () => dlg.close(), '', { 'data-k': 'close' })),
       h('label.ckb.switch', {}, h('input', { type: 'checkbox', role: 'switch', 'data-k': 'on', checked: s.on, disabled: !s.on && !s.addresses.length, onchange: e => act(() => call('phoneSet', { on: e.target.checked })) }), h('span', {}, s.on ? 'Encendido' : 'Apagado')),
       many || s.gone ? h('div.row', {}, h('span.soft', {}, 'Red'), h('select', { 'aria-label': 'Red', 'data-k': 'net', onchange: e => act(() => call('phoneSet', { on: s.on, address: e.target.value })) },
-        s.gone && h('option', { value: s.address, selected: true, disabled: true }, `${s.address} (desconectada)`), s.addresses.map(a => h('option', { value: a.address, selected: a.address === (s.address || s.addresses[0].address) }, `${a.address} · ${a.name}`)))) : '',
+        s.gone && h('option', { value: s.address, selected: true, disabled: true }, `${s.address} (desconectada)`), s.addresses.map(a => h('option', { value: a.address, selected: a.address === (s.address || s.chosen) }, `${a.address} · ${a.name}${a.virtual ? ' · red virtual' : ''}`)))) : '',
       ...(s.on ? [
         s.gone ? h('p.bad', {}, 'Este equipo cambió de red. Elige la nueva y vuelve a escanear el código.') : h('div', { html: `<svg class="qr" viewBox="0 0 ${s.qr.size} ${s.qr.size}" role="img" aria-label="Código QR con la dirección" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${s.qr.path}" fill="#000"/></svg>` }),
         h('p.small.url', {}, s.url),
         h('p.soft.small', { role: 'status' }, s.watching ? `${s.watching} ${s.watching === 1 ? 'teléfono mirando' : 'teléfonos mirando'}.` : 'Escanea el código con la cámara del teléfono, conectado a la misma red wifi.'),
+        s.lonely && h('div.help', { role: 'note' }, h('b', {}, '¿No conecta?'), h('ul', {},
+          h('li', {}, 'El teléfono tiene que estar en la misma red que este equipo: ni datos móviles ni una wifi de invitados.'),
+          many && h('li', {}, 'Prueba otra red de la lista de arriba y vuelve a escanear el código.'),
+          s.windows && h('li', {}, 'En Windows, permite Liza Chess en redes privadas: Seguridad de Windows → Firewall → Permitir una aplicación. Liza Chess nunca cambia el cortafuegos.'))),
         h('div.row', {}, btn('Copiar dirección', async () => { await call('copy', s.url); toast('Dirección copiada.', 1500); }, '', { 'data-k': 'copy' }), btn('Renovar clave', () => act(() => call('phoneRenew')), '', { 'data-k': 'key', title: 'La dirección anterior deja de servir y se desconecta a quien esté mirando' })),
       ] : [h('p.soft', {}, s.addresses.length ? 'Muestra las partidas en vivo, la tabla y las partidas terminadas en el navegador del teléfono, sin instalar nada. Solo se puede mirar.' : 'Este equipo no está conectado a una red local.')]),
       h('p.soft.small', {}, 'Quien tenga la dirección puede mirar mientras esté encendido. La conexión no va cifrada: úsala solo en una red de confianza. Se apaga al cerrar Liza Chess.'));

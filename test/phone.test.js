@@ -7,7 +7,9 @@ const http = require('node:http'), net = require('node:net'), path = require('no
 const { EventEmitter, once } = require('node:events');
 const { createApi } = require('../src/core/api');
 const { DB } = require('../src/core/db');
-const { Phone, lanAddresses } = require('../src/core/phone');
+const { Phone } = require('../src/core/phone');
+const { lanAddresses, routeAddress } = require('../src/core/network');
+const { Settings } = require('../src/core/settings');
 const { qr } = require('../src/core/qr');
 
 const HERE = '127.0.0.1', wait = ms => new Promise(r => setTimeout(r, ms));
@@ -63,6 +65,72 @@ test('QR: tamaño, esquinas y un código conocido', () => {
 test('redes: solo direcciones locales, con la wifi primero', () => {
   const a = (address, internal = false) => [{ family: 'IPv4', address, internal }];
   assert.deepEqual(lanAddresses({ lo0: a('127.0.0.1', true), 'vEthernet (WSL)': a('172.20.0.1'), eth0: a('10.0.0.5'), 'Wi-Fi': a('192.168.1.9'), pub: a('8.8.8.8') }).map(x => x.address), ['192.168.1.9', '10.0.0.5', '172.20.0.1']);
+});
+
+const nic = (address, mac = '3c:7c:3f:00:00:01', netmask = '255.255.255.0') => [{ family: 'IPv6', address: 'fe80::1', mac, internal: false }, { family: 'IPv4', address, mac, netmask, internal: false }];
+// El PC de Alevi: «Ethernet 2» es de VirtualBox y «Ethernet 3», la de verdad.
+const PC = { 'Ethernet 2': nic('192.168.56.1', '0a:00:27:00:00:0b'), 'Ethernet 3': nic('192.168.1.3'), 'vEthernet (WSL (Hyper-V firewall))': nic('172.28.112.1', '00:15:5d:8a:01:02', '255.255.240.0') };
+const show = l => l.map(a => `${a.name.split(' (')[0]}${a.virtual ? ' virtual' : ''}`);
+
+test('redes: la de salida primero, y las virtuales al final aunque el nombre no lo diga', () => {
+  const good = ['Ethernet 3', 'Ethernet 2 virtual', 'vEthernet virtual'];
+  assert.deepEqual(show(lanAddresses(PC, '192.168.1.3')), good);
+  // Sin conexión, o con una VPN de salida: el orden de siempre, con lo virtual al final
+  assert.deepEqual(show(lanAddresses(PC, null)), good);
+  const vpn = { NordLynx: nic('10.5.0.2', '00:00:00:00:00:00', '255.255.0.0'), ...PC };
+  assert.deepEqual(show(lanAddresses(vpn, '10.5.0.2')), ['Ethernet 3', 'NordLynx virtual', 'Ethernet 2 virtual', 'vEthernet virtual']);
+  // Una VPN de nombre cualquiera se nota en que no tiene MAC, es de un solo equipo o usa un adaptador TAP
+  for (const n of [nic('10.9.0.2', '00:00:00:00:00:00'), nic('10.9.0.2', undefined, '255.255.255.255'), nic('10.9.0.2', '00:ff:12:34:56:78')])
+    assert.deepEqual(show(lanAddresses({ Trabajo: n, 'Ethernet 3': nic('192.168.1.3') }, '10.9.0.2')), ['Ethernet 3', 'Trabajo virtual']);
+  // Solo por el rango, y solo por la MAC
+  assert.deepEqual(show(lanAddresses({ A: nic('192.168.56.1'), B: nic('10.0.0.1', '00:50:56:c0:00:08'), C: nic('192.168.0.9') })), ['C', 'A virtual', 'B virtual']);
+  // Si de verdad se sale por ahí, es la red: un conmutador externo de Hyper-V, o Liza Chess dentro de una máquina virtual
+  assert.deepEqual(show(lanAddresses({ 'vEthernet (Externo)': nic('192.168.1.3', '00:15:5d:00:00:01'), 'Wi-Fi': nic('192.168.1.8') }, '192.168.1.3')), ['vEthernet', 'Wi-Fi']);
+  // La salida gana a la wifi
+  assert.equal(lanAddresses({ 'Wi-Fi': nic('192.168.1.8'), Ethernet: nic('192.168.1.3') }, '192.168.1.3')[0].name, 'Ethernet');
+  assert.deepEqual(lanAddresses({}, null), []);
+});
+
+test('redes: averiguar la salida no falla aunque no la haya', async () => {
+  const own = Object.values(os.networkInterfaces()).flat().map(a => a.address), out = await routeAddress();
+  assert.ok(out === null || own.includes(out), out);
+  assert.equal(await routeAddress('no es una dirección'), null);
+});
+
+test('teléfono: recuerda la red elegida, ofrece ayuda si nadie llega y vive sin conexión', async t => {
+  const dir = tmp(), file = path.join(dir, 'liza.db'), saved = path.join(dir, 'ajustes.json'); new DB(file).close();
+  const keep = new DB(file); let nets = PC, out = '192.168.1.3';
+  const make = (extra = {}) => new Phone({ runner: Object.assign(new EventEmitter(), { live: new Map() }), file, port: 0, settings: new Settings(saved), addresses: r => lanAddresses(nets, r), route: async () => out, ...extra });
+  const a = make(); await a.set({ on: false });
+  assert.equal(a.state().chosen, '192.168.1.3');
+  await a.set({ on: false, address: '172.28.112.1' });
+  // Otro día, con otra dirección en esa misma red
+  nets = { ...PC, 'vEthernet (WSL (Hyper-V firewall))': nic('172.30.0.1', '00:15:5d:8a:01:02') };
+  const b = make(); await b.set({ on: false });
+  assert.equal(b.state().chosen, '172.30.0.1');
+  // Si esa red ya no está, vuelve a la de salida, sin olvidarla
+  nets = { 'Ethernet 2': PC['Ethernet 2'], 'Ethernet 3': PC['Ethernet 3'] };
+  const c = make(); await c.set({ on: false });
+  assert.equal(c.state().chosen, '192.168.1.3');
+  assert.match(JSON.parse(fs.readFileSync(saved, 'utf8')).network, /WSL/);
+  // Sin red
+  nets = {}; out = null;
+  const d = make();
+  await assert.rejects(d.set({ on: true }), /no está conectado/);
+  assert.deepEqual([d.state().addresses, d.state().on, d.state().lonely], [[], false, false]);
+
+  // La ayuda aparece al rato, se va cuando alguien llega y no vuelve
+  const e = make({ ...options, lonely: 600 });
+  t.after(async () => { await e.stop(); keep.close(); });
+  const { url } = await e.set({ on: true });
+  assert.equal(e.state().lonely, false);
+  await until(() => e.state().lonely, 'la ayuda');
+  const w = watch(url);
+  await until(() => e.state().watching === 1, 'alguien mirando');
+  assert.equal(e.state().lonely, false);
+  w.req.destroy();
+  await until(() => e.state().watching === 0, 'nadie mirando');
+  assert.equal(e.state().lonely, false);
 });
 
 test('teléfono: nada sin clave, solo lectura, lista cerrada y sin datos de más', async t => {

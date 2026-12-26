@@ -42,7 +42,7 @@ No incluye: Chess960, tablas de finales, formato suizo, *pondering* ni motores W
 Botón «Ver en el teléfono» → encender → escanear el código QR con la cámara. Se ven las partidas en vivo, la tabla y las partidas terminadas, jugada a jugada.
 
 - Solo se puede mirar: desde el teléfono no se puede iniciar, pausar ni borrar nada, y no se muestran rutas ni la configuración de los motores.
-- Viene apagado, y se apaga al cerrar Liza Chess. Escucha solo en la dirección de tu red local que elijas; no usa internet.
+- Viene apagado, y se apaga al cerrar Liza Chess. Escucha solo en una dirección de tu red local, sin usar internet. Propone la red por la que tu equipo sale a la red; si eliges otra, la recuerda. Las de máquinas virtuales y VPN quedan al final, marcadas como «red virtual».
 - La dirección lleva una clave al azar, distinta cada vez que abres Liza Chess. «Renovar clave» la cambia y desconecta a quien esté mirando.
 - La conexión no va cifrada (HTTP): úsala en tu red, no en una wifi pública.
 - Si el teléfono no conecta, revisa que esté en la misma red, que no sea una red de invitados y que el cortafuegos del equipo permita a Liza Chess recibir conexiones en redes privadas.
@@ -73,8 +73,10 @@ No lo sincronices entre dos equipos con la app abierta.
 | `src/core/db.js` | SQLite |
 | `src/core/replay.js` | Recorre una partida guardada |
 | `src/core/phone.js` | «Ver en el teléfono»: encendido, clave y envío de cambios |
+| `src/core/network.js` | Qué redes tiene el equipo y cuál proponer |
 | `src/core/phone-server.js` | Su servidor de solo lectura, en un hilo aparte |
 | `src/core/qr.js` | Código QR |
+| `src/core/settings.js` | Ajustes de este equipo (`ajustes.json`) |
 | `src/core/api.js` | Lo que la interfaz puede pedir |
 | `src/ui/` | Interfaz, sin frameworks (`phone.*` es la página del teléfono) |
 

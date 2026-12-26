@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Alevi Peña
 // Todo lo que la interfaz puede pedir. Sin dependencia de Electron, para poder probarlo.
-const os = require('node:os');
+const os = require('node:os'), path = require('node:path');
 const { DB } = require('./db');
 const { Runner } = require('./runner');
 const { Analyzer } = require('./analysis');
@@ -9,6 +9,7 @@ const { probe } = require('./engine');
 const { schedule, standings, pairings, cycles } = require('./schedule');
 const { replay } = require('./replay');
 const { Phone } = require('./phone');
+const { Settings } = require('./settings');
 const openings = require('./openings');
 const themes = require('./themes');
 const { toPgn } = require('./pgn');
@@ -28,13 +29,14 @@ function cleanTc(tc) {
   throw new Error('Control de tiempo desconocido.');
 }
 
-// phone: { personal } y, en las pruebas, { addresses, port }: ver phone.js.
+// phone: { personal } y, en las pruebas, { addresses, route, port }: ver phone.js.
 function createApi(file, emit, { phone: phoneOptions } = {}) {
   names.load(); // ahora, y no en medio de una partida
   const db = new DB(file);
   const runner = new Runner(db);
   const analyzer = new Analyzer(emit);
-  const phone = new Phone({ ...phoneOptions, runner, file, onChange: () => emit({ type: 'phone' }), onProblem: message => emit({ type: 'problem', message }) });
+  const settings = new Settings(path.join(path.dirname(file), 'ajustes.json'));
+  const phone = new Phone({ settings, ...phoneOptions, runner, file, onChange: () => emit({ type: 'phone' }), onProblem: message => emit({ type: 'problem', message }) });
   // Qué puesto se sigue: es el tablero que suena y el que muestra el mini tablero. Se decide aquí
   // para que las dos ventanas coincidan. Si el puesto se queda sin partidas, pasa al primero que siga.
   const active = new Set();
